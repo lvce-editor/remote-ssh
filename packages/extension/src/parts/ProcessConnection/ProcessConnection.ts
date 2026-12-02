@@ -118,7 +118,8 @@ export const connect = async (
     }
     let mapMessage: ((message: unknown) => unknown) | undefined
     if (type === 'terminal-process') {
-      mapMessage = (message) => getTerminalMessage(message, workspaceUri)
+      mapMessage = (message): unknown =>
+        getTerminalMessage(message, workspaceUri)
     } else if (type === 'file-watcher') {
       mapMessage = validateWatcherMessage
     }
