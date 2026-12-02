@@ -84,7 +84,11 @@ export const connect = async (
     if (!workspaceUri.startsWith('remote-ssh://')) {
       throw new Error('Remote SSH transport requires an SSH workspace')
     }
-    if (type !== 'terminal-process' && type !== 'extension-node-process') {
+    if (
+      type !== 'terminal-process' &&
+      type !== 'extension-node-process' &&
+      type !== 'file-watcher'
+    ) {
       throw new Error(`Unsupported remote SSH process: ${type}`)
     }
     if (
@@ -104,21 +108,21 @@ export const connect = async (
     }
     // Validate the authenticated tunnel before using it in the extension's CSP.
     WorkspaceConnection.set(backend)
+    const process = type === 'file-watcher' ? 'shared-process' : type
     const url = new URL(
-      WorkspaceConnection.getWebSocketUrlForBackend(backend, type),
+      WorkspaceConnection.getWebSocketUrlForBackend(backend, process),
     )
     if (type === 'extension-node-process') {
       url.searchParams.set('extensionId', params.extensionId)
       url.searchParams.set('rpcId', params.rpcId)
     }
-    await bridge(
-      port,
-      new WebSocket(url),
-      type === 'terminal-process'
-        ? (message): unknown => getTerminalMessage(message, workspaceUri)
-        : undefined,
-      workspaceUri,
-    )
+    let mapMessage: ((message: unknown) => unknown) | undefined
+    if (type === 'terminal-process') {
+      mapMessage = (message) => getTerminalMessage(message, workspaceUri)
+    } else if (type === 'file-watcher') {
+      mapMessage = validateWatcherMessage
+    }
+    await bridge(port, new WebSocket(url), mapMessage, workspaceUri)
   } catch (error) {
     port.close()
     throw error
@@ -142,6 +146,18 @@ export const disposeWorkspace = (workspaceUri: string): void => {
   for (const close of workspaceConnections) {
     close()
   }
+}
+
+export const validateWatcherMessage = (message: unknown): unknown => {
+  if (
+    !message ||
+    typeof message !== 'object' ||
+    !('method' in message) ||
+    message.method !== 'FileWatcher.watch'
+  ) {
+    throw new Error('Unsupported request on the SSH file watcher connection')
+  }
+  return message
 }
 
 export const getTerminalMessage = (

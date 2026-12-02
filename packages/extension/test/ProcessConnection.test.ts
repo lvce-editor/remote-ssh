@@ -4,6 +4,7 @@ import {
   dispose,
   disposeWorkspace,
   getTerminalMessage,
+  validateWatcherMessage,
 } from '../src/parts/ProcessConnection/ProcessConnection.ts'
 
 const once = (port: MessagePort, name: string): Promise<readonly unknown[]> =>
@@ -156,4 +157,16 @@ test('terminal requests use a decoded directory on the connected host', () => {
       'remote-ssh://user@host/work',
     ),
   ).toEqual({ method: 'Terminal.write', params: [12, 'remote-ssh://literal'] })
+})
+
+test('the SSH file watcher connection only allows watch requests', () => {
+  const request = {
+    id: 1,
+    method: 'FileWatcher.watch',
+    params: [1, { roots: ['file:///work'] }],
+  }
+  expect(validateWatcherMessage(request)).toBe(request)
+  expect(() =>
+    validateWatcherMessage({ ...request, method: 'FileSystem.readFile' }),
+  ).toThrow('Unsupported request on the SSH file watcher connection')
 })
