@@ -2,10 +2,10 @@ import { afterEach, expect, jest, test } from '@jest/globals'
 import * as RemoteServerConnection from '../src/parts/RemoteServerConnection/RemoteServerConnection.ts'
 
 class MockWebSocket {
-  onclose: ((event: any) => void) | null = null
-  onerror: ((event: any) => void) | null = null
-  onmessage: ((event: any) => void) | null = null
-  onopen: ((event: any) => void) | null = null
+  onclose: ((event: unknown) => void) | null = null
+  onerror: ((event: unknown) => void) | null = null
+  onmessage: ((event: unknown) => void) | null = null
+  onopen: ((event: unknown) => void) | null = null
 
   bufferedAmount = 0
   close = jest.fn()

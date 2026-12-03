@@ -50,10 +50,12 @@ const addHosts = (
 ): void => {
   for (const host of candidates) {
     const key = host.toLowerCase()
-    if (isLiteralHost(host) && !seen.has(key)) {
-      hosts.push(host)
-      seen.add(key)
+    if (!isLiteralHost(host) || seen.has(key)) {
+      continue
     }
+
+    hosts.push(host)
+    seen.add(key)
   }
 }
 

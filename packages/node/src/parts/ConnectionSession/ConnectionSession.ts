@@ -73,7 +73,10 @@ export class ConnectionSession implements Connection {
     if (this.closed.has(connection)) return
     this.closed.add(connection)
     if (this.active !== connection || this.signal.aborted) return
-    if (connection !== this.original && !this.closed.has(this.original)) {
+    if (connection === this.original || this.closed.has(this.original)) {
+      this.rejectWaiters()
+      this.onClose()
+    } else {
       this.active = this.original
       void this.original
         .getWorkspaceBackend()
@@ -82,9 +85,6 @@ export class ConnectionSession implements Connection {
             this.router.setBackend(backend)
         })
         .catch(() => this.connectionClosed(this.original))
-    } else {
-      this.rejectWaiters()
-      this.onClose()
     }
   }
 

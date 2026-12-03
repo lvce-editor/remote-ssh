@@ -85,9 +85,9 @@ export const connect = async (
       throw new Error('Remote SSH transport requires an SSH workspace')
     }
     if (
-      type !== 'terminal-process' &&
-      type !== 'extension-node-process' &&
-      type !== 'file-watcher'
+      !['terminal-process', 'extension-node-process', 'file-watcher'].includes(
+        type,
+      )
     ) {
       throw new Error(`Unsupported remote SSH process: ${type}`)
     }

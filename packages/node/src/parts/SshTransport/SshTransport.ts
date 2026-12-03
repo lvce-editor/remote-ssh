@@ -41,8 +41,6 @@ interface OpenMessage extends OpenRequest {
   readonly type: 'open'
 }
 
-type ServerMessage = OpenMessage | ReadyMessage
-
 export interface Connection {
   readonly dispose?: () => Promise<void>
   readonly forwardPort: (
@@ -493,6 +491,7 @@ class RemoteConnection implements Connection {
   }
 
   private handleLine(line: string): void {
+    type ServerMessage = OpenMessage | ReadyMessage
     if (this.closed) {
       return
     }
@@ -618,10 +617,12 @@ class RemoteConnection implements Connection {
     if (timeout) {
       clearTimeout(timeout)
     }
-    if (!this.childHasClosed) {
-      this.child.kill('SIGKILL')
-      await this.childClosed
+    if (this.childHasClosed) {
+      return
     }
+
+    this.child.kill('SIGKILL')
+    await this.childClosed
   }
 
   disposeBackendRpcs(): void {
@@ -778,10 +779,12 @@ class RemoteConnection implements Connection {
         port.localPort,
         port.remotePort,
       )
-      if (this.forwardedPorts.get(remotePort) === entry) {
-        entry.owners.delete(workspacePath)
-        this.forwardedPorts.delete(remotePort)
+      if (this.forwardedPorts.get(remotePort) !== entry) {
+        return
       }
+
+      entry.owners.delete(workspacePath)
+      this.forwardedPorts.delete(remotePort)
     })()
     entry.stopping = stopping
     try {
@@ -961,6 +964,8 @@ const getConnection = async (
     setup = created
     const connection = createConnection(location, onClose, controller.signal)
     created.promise = connection
+    // Handle both outcomes in the same promise turn so cleanup stays ordered with connection users.
+    // eslint-disable-next-line unicorn/prefer-then-catch
     void connection.then(
       () => {
         created.settled = true

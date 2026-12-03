@@ -14,7 +14,7 @@ test('forwards all file system operations to the SSH node client', async () => {
     }
     return undefined
   })
-  const fileSystem = createRemoteFileSystem(invoke)
+  const fileSystem = createRemoteFileSystem({ invoke })
   const root = 'remote-ssh://example.com/'
   const file = 'remote-ssh://example.com/readme.txt'
   const renamed = 'remote-ssh://example.com/renamed.txt'
@@ -43,7 +43,7 @@ test('forwards all file system operations to the SSH node client', async () => {
 })
 
 test('preserves binary file content', async () => {
-  const fileSystem = createRemoteFileSystem(async () => 'AP8BgA==')
+  const fileSystem = createRemoteFileSystem({ invoke: async () => 'AP8BgA==' })
 
   const blob = await fileSystem.readFile('remote-ssh://example.com/image.png')
 
@@ -56,7 +56,7 @@ test('preserves binary file content', async () => {
 test('labels remote SVG blobs with the SVG MIME type', async () => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
   const encodedSvg = btoa(svg)
-  const fileSystem = createRemoteFileSystem(async () => encodedSvg)
+  const fileSystem = createRemoteFileSystem({ invoke: async () => encodedSvg })
 
   const blob = await fileSystem.readFile('remote-ssh://example.com/image.svg')
 
@@ -65,8 +65,10 @@ test('labels remote SVG blobs with the SVG MIME type', async () => {
 })
 
 test('preserves SSH client errors', async () => {
-  const fileSystem = createRemoteFileSystem(async () => {
-    throw new Error('Permission denied')
+  const fileSystem = createRemoteFileSystem({
+    invoke: async () => {
+      throw new Error('Permission denied')
+    },
   })
 
   await expect(
@@ -76,8 +78,10 @@ test('preserves SSH client errors', async () => {
 
 test('preserves SSH stat errors', async () => {
   const error = new Error('Permission denied')
-  const fileSystem = createRemoteFileSystem(async () => {
-    throw error
+  const fileSystem = createRemoteFileSystem({
+    invoke: async () => {
+      throw error
+    },
   })
 
   await expect(
@@ -88,14 +92,14 @@ test('preserves SSH stat errors', async () => {
 test('logs verbose file and folder reads with elapsed time', async () => {
   const messages: string[] = []
   let time = 10
-  const fileSystem = createRemoteFileSystem(
-    async (method) => {
+  const fileSystem = createRemoteFileSystem({
+    invoke: async (method) => {
       if (method === 'SshFileSystem.readDirWithFileTypes') {
         return []
       }
       return 'aGVsbG8='
     },
-    {
+    readLogDependencies: {
       getLogLevel: async () => 'verbose',
       log: async (message) => {
         messages.push(message)
@@ -105,7 +109,7 @@ test('logs verbose file and folder reads with elapsed time', async () => {
         return time
       },
     },
-  )
+  })
 
   await fileSystem.readFile('remote-ssh://user@example.com/readme.txt')
   await fileSystem.readDirWithFileTypes('remote-ssh://user@example.com/project')
@@ -117,29 +121,32 @@ test('logs verbose file and folder reads with elapsed time', async () => {
 })
 
 test('keeps file read results and errors when verbose logging fails', async () => {
-  const fileSystem = createRemoteFileSystem(async () => 'aGVsbG8=', {
-    getLogLevel: async () => 'verbose',
-    log: async () => {
-      throw new Error('Output unavailable')
-    },
-    now: () => 0,
-  })
-  const blob = await fileSystem.readFile('remote-ssh://example.com/readme.txt')
-  await expect(blob.text()).resolves.toBe('hello')
-
-  const originalError = new Error('Permission denied')
-  const failingFileSystem = createRemoteFileSystem(
-    async () => {
-      throw originalError
-    },
-    {
+  const fileSystem = createRemoteFileSystem({
+    invoke: async () => 'aGVsbG8=',
+    readLogDependencies: {
       getLogLevel: async () => 'verbose',
       log: async () => {
         throw new Error('Output unavailable')
       },
       now: () => 0,
     },
-  )
+  })
+  const blob = await fileSystem.readFile('remote-ssh://example.com/readme.txt')
+  await expect(blob.text()).resolves.toBe('hello')
+
+  const originalError = new Error('Permission denied')
+  const failingFileSystem = createRemoteFileSystem({
+    invoke: async () => {
+      throw originalError
+    },
+    readLogDependencies: {
+      getLogLevel: async () => 'verbose',
+      log: async () => {
+        throw new Error('Output unavailable')
+      },
+      now: () => 0,
+    },
+  })
   await expect(
     failingFileSystem.readFile('remote-ssh://example.com/secret'),
   ).rejects.toBe(originalError)
@@ -147,10 +154,13 @@ test('keeps file read results and errors when verbose logging fails', async () =
 
 test('does not log reads in default mode', async () => {
   const log = jest.fn(async () => {})
-  const fileSystem = createRemoteFileSystem(async () => 'aGVsbG8=', {
-    getLogLevel: async () => 'default',
-    log,
-    now: () => 0,
+  const fileSystem = createRemoteFileSystem({
+    invoke: async () => 'aGVsbG8=',
+    readLogDependencies: {
+      getLogLevel: async () => 'default',
+      log,
+      now: () => 0,
+    },
   })
 
   await fileSystem.readFile('remote-ssh://example.com/readme.txt')
@@ -164,22 +174,22 @@ test('measures overlapping reads independently', async () => {
   const messages: string[] = []
   const times = [0, 1, 12, 20]
   let readCount = 0
-  const fileSystem = createRemoteFileSystem(
-    async () => {
+  const fileSystem = createRemoteFileSystem({
+    invoke: async () => {
       readCount += 1
       if (readCount === 1) {
         return first.promise
       }
       return second.promise
     },
-    {
+    readLogDependencies: {
       getLogLevel: async () => 'verbose',
       log: async (message) => {
         messages.push(message)
       },
       now: () => times.shift() ?? 20,
     },
-  )
+  })
 
   const firstRead = fileSystem.readFile('remote-ssh://example.com/first.txt')
   const secondRead = fileSystem.readFile('remote-ssh://example.com/second.txt')
@@ -199,7 +209,7 @@ test('directory versions are requested without a remote directory transfer', asy
     async (_method: string, ..._params: readonly unknown[]) =>
       'connection:version',
   )
-  const fileSystem = createRemoteFileSystem(invoke)
+  const fileSystem = createRemoteFileSystem({ invoke })
   await expect(
     fileSystem.getDirectoryVersion('remote-ssh://host/workspace'),
   ).resolves.toBe('connection:version')
@@ -213,7 +223,7 @@ test('directory versions are requested without a remote directory transfer', asy
 test.each([null, 3, ''])(
   'invalid directory version %s is treated as unsupported',
   async (value) => {
-    const fileSystem = createRemoteFileSystem(async () => value)
+    const fileSystem = createRemoteFileSystem({ invoke: async () => value })
     await expect(
       fileSystem.getDirectoryVersion('remote-ssh://host/workspace'),
     ).resolves.toBeNull()

@@ -30,7 +30,9 @@ const getAccountError = async (response: {
     try {
       details = (await response.json()) as { readonly error?: string }
     } catch {
-      /* Non-JSON errors have the generic ownership message. */
+      /*
+      Non-JSON errors have the generic ownership message.
+      */
     }
     if (details.error === 'Insufficient scope')
       return new Error(

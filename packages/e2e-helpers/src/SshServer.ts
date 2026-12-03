@@ -55,8 +55,6 @@ interface SshServer {
   readonly getOutput: () => string
 }
 
-type SshProcess = ChildProcessByStdio<null, Readable, Readable>
-
 const sleep = async (milliseconds: number): Promise<void> => {
   await new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 }
@@ -283,6 +281,7 @@ const appendOutput = (output: string[], chunk: Buffer): void => {
 }
 
 export const createSshServer = async (): Promise<SshServer | undefined> => {
+  type SshProcess = ChildProcessByStdio<null, Readable, Readable>
   if (process.platform !== 'linux') {
     return undefined
   }

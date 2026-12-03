@@ -27,7 +27,9 @@ const ignoreFailure = async (promise: Promise<unknown>): Promise<void> => {
   try {
     await promise
   } catch {
-    /* Keep the next storage operation usable. */
+    /*
+    Keep the next storage operation usable.
+    */
   }
 }
 const serialize = <T>(operation: () => Promise<T>): Promise<T> => {
