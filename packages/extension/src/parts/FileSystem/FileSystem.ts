@@ -118,10 +118,15 @@ const getMimeType = (uri: string): string => {
   }
 }
 
-export const createRemoteFileSystem = (
-  invoke: Invoke = Rpc.invoke,
-  readLogDependencies: ReadLogDependencies = defaultReadLogDependencies,
-): RemoteFileSystem => {
+interface RemoteFileSystemOptions {
+  readonly invoke?: Invoke
+  readonly readLogDependencies?: ReadLogDependencies
+}
+
+export const createRemoteFileSystem = ({
+  invoke = Rpc.invoke,
+  readLogDependencies = defaultReadLogDependencies,
+}: RemoteFileSystemOptions = {}): RemoteFileSystem => {
   return {
     getDirectoryVersion: async (uri): Promise<string | null> => {
       const value = await invoke('SshFileSystem.getDirectoryVersion', uri)

@@ -1,6 +1,8 @@
 const suffix = '.lvce-container.invalid'
 
-/** A logical authority separates host/container resources without changing file paths. */
+/**
+A logical authority separates host/container resources without changing file paths.
+*/
 export const getContainer = (uri: string): string => {
   const { hostname } = new URL(uri)
   if (!hostname.endsWith(suffix)) return ''

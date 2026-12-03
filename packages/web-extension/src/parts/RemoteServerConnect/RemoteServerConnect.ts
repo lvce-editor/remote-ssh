@@ -67,8 +67,8 @@ const getPairingRequest = (
   endpoint.hash = ''
   const loopback = endpoint.protocol === 'http:' && isLoopback(endpoint)
   if (
-    (endpoint.protocol !== 'https:' && !loopback) ||
     !token ||
+    (!loopback && endpoint.protocol !== 'https:') ||
     endpoint.username ||
     endpoint.password
   ) {
@@ -135,6 +135,7 @@ export const pair = async (
     webSocketEndpoint.protocol === 'wss:' ||
     (webSocketEndpoint.protocol === 'ws:' && isLoopback(webSocketEndpoint))
   if (
+    !isAllowedWebSocket ||
     webSocketEndpoint.host !== endpoint.host ||
     webSocketEndpoint.protocol !==
       (endpoint.protocol === 'https:' ? 'wss:' : 'ws:') ||
@@ -145,7 +146,6 @@ export const pair = async (
     typeof result.websocketUrl !== 'string' ||
     webSocketEndpoint.search !== '' ||
     webSocketEndpoint.hash !== '' ||
-    !isAllowedWebSocket ||
     typeof result.workspacePath !== 'string' ||
     !result.workspacePath.startsWith('/') ||
     result.sessionToken.length === 0 ||
@@ -373,11 +373,11 @@ export const prepareWorkspace = async (
       await Session.save(options)
     } catch (error) {
       if (
-        generation !== RemoteServerConnection.getGeneration() ||
-        attempt !== state.pairingAttempt
+        !promptForPairing ||
+        attempt !== state.pairingAttempt ||
+        generation !== RemoteServerConnection.getGeneration()
       )
         throw error
-      if (!promptForPairing) throw error
       await connect()
       return undefined
     }

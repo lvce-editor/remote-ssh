@@ -149,7 +149,7 @@ export const readFrontendVersion = (entryUrl: string): string | undefined => {
   if (config.version === 'dev' || config.version === '0.0.0-dev')
     return undefined
   if (typeof config.version !== 'string')
-    throw new Error('Invalid frontend editor version')
+    throw new TypeError('Invalid frontend editor version')
   const version = config.version.replace(/^v/, '')
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
     throw new Error(`Unsupported frontend editor version: ${config.version}`)

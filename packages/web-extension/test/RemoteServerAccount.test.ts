@@ -101,15 +101,13 @@ test('opening a workspace link in a new browser authorizes through its account w
 test('signing out while authorization is in flight discards the old account session', async () => {
   configure()
   const deferred = Promise.withResolvers<Response>()
-  let started = false
+  const started = Promise.withResolvers<void>()
   jest.spyOn(globalThis, 'fetch').mockImplementation(() => {
-    started = true
+    started.resolve()
     return deferred.promise
   })
   const pending = Connect.connectAccount(executeCommand, showQuickPick, setUri)
-  for (let attempt = 0; attempt < 20 && !started; attempt++)
-    await Promise.resolve()
-  expect(started).toBe(true)
+  await started.promise
   await Connect.disconnectAccount()
   deferred.resolve(Response.json(result))
   await expect(pending).rejects.toThrow('workspace changed')

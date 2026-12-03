@@ -47,7 +47,7 @@ export const resolveHttpPreview = async (
     )
   const result = (await response.json()) as { previewUrl?: unknown }
   if (typeof result.previewUrl !== 'string')
-    throw new Error('Invalid remote preview response')
+    throw new TypeError('Invalid remote preview response')
   const base = new URL(result.previewUrl)
   if (
     base.origin !== endpoint.origin ||

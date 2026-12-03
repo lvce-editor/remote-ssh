@@ -12,7 +12,7 @@ const hasExited = (child: ChildProcess): boolean => {
   return child.exitCode !== null || child.signalCode !== null
 }
 
-const waitForClose = (child: ChildProcess, timeout: number): Promise<void> => {
+const waitForClose = (child: ChildProcess): Promise<void> => {
   if (hasExited(child)) {
     return Promise.resolve()
   }
@@ -24,7 +24,7 @@ const waitForClose = (child: ChildProcess, timeout: number): Promise<void> => {
     const timer = setTimeout(() => {
       child.off('close', handleClose)
       resolve()
-    }, timeout)
+    }, gracefulShutdownTimeout)
     child.once('close', handleClose)
   })
 }
@@ -34,12 +34,12 @@ const terminate = async (child: ChildProcess): Promise<void> => {
     return
   }
   child.kill('SIGTERM')
-  await waitForClose(child, gracefulShutdownTimeout)
+  await waitForClose(child)
   if (hasExited(child)) {
     return
   }
   child.kill('SIGKILL')
-  await waitForClose(child, gracefulShutdownTimeout)
+  await waitForClose(child)
 }
 
 export const register = <T extends ChildProcess>(child: T): T => {

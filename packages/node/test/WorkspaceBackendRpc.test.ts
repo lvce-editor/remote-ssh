@@ -5,10 +5,10 @@ import { create } from '../src/parts/WorkspaceBackendRpc/WorkspaceBackendRpc.ts'
 
 class MockWebSocket {
   readonly sent: string[] = []
-  onclose: ((event: any) => void) | null = null
-  onerror: ((event: any) => void) | null = null
-  onmessage: ((event: any) => void) | null = null
-  onopen: ((event: any) => void) | null = null
+  onclose: ((event: unknown) => void) | null = null
+  onerror: ((event: unknown) => void) | null = null
+  onmessage: ((event: unknown) => void) | null = null
+  onopen: ((event: unknown) => void) | null = null
 
   close(): void {}
 

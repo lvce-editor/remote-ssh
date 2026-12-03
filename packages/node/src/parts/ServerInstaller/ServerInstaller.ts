@@ -486,7 +486,7 @@ const detectRemoteManifest = async (
   const platform = /__LVCE_REMOTE_SSH_PLATFORM__(Linux:\w+)/.exec(
     detected.stdout,
   )?.[1]
-  if (detected.code !== 0 || !platform)
+  if (!platform || detected.code !== 0)
     throw new Error('Could not detect a supported Linux remote architecture')
   return selectRemotePlatform(manifest, platform)
 }

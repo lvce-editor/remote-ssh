@@ -161,7 +161,9 @@ const getTicket = async (
       try {
         await invalidate()
       } catch {
-        /* Preserve the authentication error if storage is unavailable. */
+        /*
+        Preserve the authentication error if storage is unavailable.
+        */
       }
     }
     const statusText = response.statusText ? ` ${response.statusText}` : ''
@@ -439,14 +441,18 @@ export const revoke = async (): Promise<void> => {
     try {
       await restore()
     } catch {
-      /* Disconnect remains available without browser storage. */
+      /*
+      Disconnect remains available without browser storage.
+      */
     }
   }
   const { options } = state
   try {
     await invalidate()
   } catch {
-    /* Remote revocation must still run if local storage fails. */
+    /*
+    Remote revocation must still run if local storage fails.
+    */
   }
   if (!options) return
   const url = new URL('/auth/revoke', options.websocketUrl)
@@ -517,10 +523,12 @@ export const getOptions = (): ConnectionOptions | undefined => state.options
 
 export const releaseWorkspace = async (uri: string): Promise<void> => {
   const { options } = state
-  if (options && new URL(uri).host === new URL(options.websocketUrl).host) {
-    set(options)
-    await revokePreviews(options)
+  if (!(options && new URL(uri).host === new URL(options.websocketUrl).host)) {
+    return
   }
+
+  set(options)
+  await revokePreviews(options)
 }
 
 export const getGeneration = (): number => state.generation
