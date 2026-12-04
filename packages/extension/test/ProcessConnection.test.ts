@@ -41,9 +41,12 @@ test('queues port messages until open and relays the remote handshake and respon
   const { port1, port2 } = new MessageChannel()
   const socket = createSocket()
   const opened = bridge(port1, socket as unknown as WebSocket)
+  const barrier = new MessageChannel()
   try {
     port2.postMessage({ id: 1, method: 'Git.status' })
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    const queued = once(barrier.port1, 'message')
+    barrier.port2.postMessage(null)
+    await queued
     expect(socket.send).not.toHaveBeenCalled()
     const sent = new Promise<void>((resolve) =>
       socket.send.mockImplementation(() => resolve()),
@@ -58,6 +61,8 @@ test('queues port messages until open and relays the remote handshake and respon
       { id: 1, result: ['changed.txt'] },
     ])
   } finally {
+    barrier.port1.close()
+    barrier.port2.close()
     port2.close()
   }
 })

@@ -26,6 +26,8 @@ const waitForExit = async (pid: number): Promise<void> => {
     if (!isRunning(pid)) {
       return
     }
+    // After its parent exits, a native child can only be checked by PID.
+    // eslint-disable-next-line unit-test/no-real-timers
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
   throw new Error(`Process ${pid} did not exit`)
