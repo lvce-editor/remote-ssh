@@ -1,5 +1,5 @@
 import type { NotificationType } from '@lvce-editor/api'
-import { beforeEach, expect, jest, test } from '@jest/globals'
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals'
 import {
   connect as connectWithLogging,
   placeholder,
@@ -7,6 +7,10 @@ import {
   restore as restoreWithLogging,
   setRemoteWorkspaceUri,
 } from '../src/parts/Connect/Connect.ts'
+
+afterEach(() => {
+  jest.useRealTimers()
+})
 
 const log = jest.fn(async (_message: string) => {})
 
@@ -79,6 +83,9 @@ test.each(['', ' '.repeat(3), '\n\t'])(
 )
 
 test('connects and switches to the remote backend', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+  })
   const showInput = jest.fn(async () => '  user@example.com  ')
   const setUri = jest.fn(async (_uri: string) => {})
   const connectRemote = jest.fn(async (_uri: string) => backend)
@@ -96,7 +103,7 @@ test('connects and switches to the remote backend', async () => {
   )
 
   expect(connectRemote).toHaveBeenCalledWith('remote-ssh://user@example.com/')
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await jest.advanceTimersByTimeAsync(0)
   expect(setUri.mock.calls).toContainEqual([
     'remote-ssh://user@example.com/',
     backend,
@@ -295,6 +302,9 @@ test('reports invalid SSH targets without starting a connection', async () => {
 })
 
 test('shows SSH config hosts and accepts a selected host', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+  })
   const showInput = jest.fn(async () => undefined)
   const showPick = jest.fn(async (_options: unknown) => 'staging')
   const setUri = jest.fn(async (_uri: string) => {})
@@ -319,7 +329,7 @@ test('shows SSH config hosts and accepts a selected host', async () => {
     ],
     placeholder,
   })
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await jest.advanceTimersByTimeAsync(0)
   expect(connectRemote).toHaveBeenCalledWith('remote-ssh://staging/')
   expect(setUri.mock.calls).toContainEqual(['remote-ssh://staging/', backend])
 })
@@ -437,6 +447,9 @@ test('reports a missing Remote SSH folder without exposing its errno details', a
 })
 
 test('reports failure while switching to an already connected workspace', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+  })
   const notify = jest.fn(
     async (_type: NotificationType, _message: string) => {},
   )
@@ -453,7 +466,7 @@ test('reports failure while switching to an already connected workspace', async 
     () => {},
     notify,
   )
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await jest.advanceTimersByTimeAsync(0)
   expect(notify).toHaveBeenCalledWith(
     'error',
     'Failed to connect to SSH target: Remote backend disconnected',
@@ -469,6 +482,9 @@ test('reports failure while switching to an already connected workspace', async 
 })
 
 test('logs elapsed time only after the workspace is open', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+  })
   const now = jest.spyOn(performance, 'now')
   now.mockReturnValue(100)
   const { promise, resolve } = Promise.withResolvers<void>()
@@ -480,7 +496,7 @@ test('logs elapsed time only after the workspace is open', async () => {
     () => {},
   )
   try {
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await jest.advanceTimersByTimeAsync(0)
     expect(setUri).toHaveBeenCalled()
     expect(log.mock.calls.map(([line]) => line)).toEqual([
       'Restoring SSH connection to remote-ssh://host/',
@@ -499,13 +515,16 @@ test('logs elapsed time only after the workspace is open', async () => {
 })
 
 test('ends workspace progress before switching workspaces', async () => {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
+  })
   const startProgress = jest.fn(async (_message: string) => 42)
   const endProgress = jest.fn(async (_id: number) => {})
   const connectRemote = jest.fn(async (_uri: string) => backend)
   const setUri = jest.fn(async (_uri: string) => {})
   const updateProgress = jest.fn(async (_id: number, _message: string) => {})
 
-  await connect(
+  const connecting = connect(
     async () => 'user@example.com',
     setUri,
     connectRemote,
@@ -521,6 +540,8 @@ test('ends workspace progress before switching workspaces', async () => {
     async () => {},
     async () => false,
   )
+  await jest.advanceTimersByTimeAsync(200)
+  await connecting
 
   expect(startProgress).toHaveBeenCalledWith(
     'Establishing connection to the Remote SSH host…',
@@ -530,7 +551,7 @@ test('ends workspace progress before switching workspaces', async () => {
     42,
     'Opening Remote SSH workspace…',
   )
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await jest.advanceTimersByTimeAsync(0)
   expect(setUri).toHaveBeenCalled()
   expect(endProgress).toHaveBeenCalledWith(42)
   expect(endProgress.mock.invocationCallOrder[0]).toBeLessThan(

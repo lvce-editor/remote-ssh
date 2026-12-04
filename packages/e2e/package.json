@@ -18,6 +18,8 @@
   "devDependencies": {
     "@lvce-editor/test-with-playwright": "^22.24.0",
     "@playwright/test": "^1.62.1",
-    "e2e-helpers": "0.0.0-dev"
+    "e2e-helpers": "0.0.0-dev",
+    "esbuild": "0.28.2",
+    "ws": "8.22.0"
   }
 }
