@@ -52,7 +52,18 @@ Python installation is required.
 The filesystem server runs as a user-owned background process on a protected
 Unix socket. One SSH connector multiplexes filesystem requests for the open
 remote, and the server remains available for reconnects until it has been idle
-for three hours. The initial server target is Linux x64 and ARM64; other remote platforms
+for three hours.
+
+If an open workspace loses its SSH connection (for example after a network
+change, sleep, or a dropped SSH session), LVCE shows "Disconnected. Attempting
+to reconnect…" and re-establishes the connection automatically. SSH keepalives
+detect a silently dropped network within about a minute. Reconnection starts
+immediately and then backs off for up to ten attempts (about three minutes);
+filesystem requests made meanwhile wait for the new connection. Authentication
+and host key failures are not retried. When every attempt fails, an error
+notification is shown and the next workspace request starts a new connection.
+Progress is logged in the **Remote SSH** output channel. Terminals and other
+remote processes that were running over the lost connection are not restored. The initial server target is Linux x64 and ARM64; other remote platforms
 report an explicit unsupported-platform error.
 
 ## Local services and remote workspace transport

@@ -53,6 +53,9 @@ jobs:
       - name: Check SSH process cleanup
         if: startsWith(matrix.os, 'ubuntu')
         run: npm run e2e:cleanup --workspace=packages/e2e
+      - name: Check automatic SSH reconnection
+        if: startsWith(matrix.os, 'ubuntu')
+        run: npm run e2e:reconnect --workspace=packages/e2e
       - name: Run headless test
         if: runner.os != 'Windows'
         run: npm run e2e:headless

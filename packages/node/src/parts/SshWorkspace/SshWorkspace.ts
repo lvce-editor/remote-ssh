@@ -5,6 +5,7 @@ import {
   forwardPort as forwardSshPort,
   getForwardedPorts as getSshForwardedPorts,
   stopForwardPort as stopSshForwardPort,
+  waitForConnectionState as waitForSshConnectionState,
   type InvokeBackend,
 } from '../SshTransport/SshTransport.ts'
 
@@ -87,4 +88,14 @@ export const getForwardedPorts = async (
   uri: string,
 ): Promise<readonly unknown[]> => {
   return getSshForwardedPorts(RemoteSshUri.parse(uri))
+}
+
+export const waitForConnectionState = async (
+  uri: string,
+  version: unknown,
+): Promise<unknown> => {
+  return waitForSshConnectionState(
+    RemoteSshUri.parse(uri),
+    typeof version === 'number' ? version : 0,
+  )
 }
