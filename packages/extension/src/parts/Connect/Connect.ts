@@ -9,6 +9,7 @@ import {
   showQuickInput,
   showQuickPick,
 } from '@lvce-editor/api'
+import * as ConnectionMonitor from '../ConnectionMonitor/ConnectionMonitor.ts'
 import * as OutputChannel from '../OutputChannel/OutputChannel.ts'
 import * as RemoteCli from '../RemoteCli/RemoteCli.ts'
 import * as Rpc from '../Rpc/Rpc.ts'
@@ -279,6 +280,50 @@ export const setRemoteWorkspaceUri = async (
   await execute('Workspace.setUri', workspaceUri)
 }
 
+const waitForConnectionState = (
+  workspaceUri: string,
+  version: number,
+): Promise<unknown> => {
+  return Rpc.invoke(
+    'SshWorkspace.waitForConnectionState',
+    workspaceUri,
+    version,
+  )
+}
+
+const refreshWorkspaceBackend = async (workspaceUri: string): Promise<void> => {
+  WorkspaceConnection.set(
+    getWorkspaceBackend(await connectToHost(workspaceUri)),
+  )
+}
+
+const retryConnectionMonitor = (): Promise<void> => {
+  return delay(1000)
+}
+
+export const watchConnection = (workspaceUri: string): void => {
+  void ConnectionMonitor.watch(workspaceUri, {
+    endProgress: endWorkspaceProgress,
+    log: OutputChannel.log,
+    notify: async (type, message) => {
+      await showNotification(type, message)
+    },
+    now: () => performance.now(),
+    refreshBackend: refreshWorkspaceBackend,
+    retryDelay: retryConnectionMonitor,
+    startProgress: startWorkspaceProgress,
+    updateProgress: updateWorkspaceProgress,
+    waitForState: waitForConnectionState,
+  })
+}
+
+// Watch for `lvce` CLI open requests and for lost connections, which are
+// re-established automatically while the workspace stays open.
+const watchWorkspace: WatchRemoteCli = (workspaceUri) => {
+  RemoteCli.watch(workspaceUri)
+  watchConnection(workspaceUri)
+}
+
 const getConfiguredHosts: GetConfiguredHosts = async () => {
   const hosts = await Rpc.invoke('SshConfigHosts.get')
   if (!Array.isArray(hosts) || hosts.some((host) => typeof host !== 'string')) {
@@ -320,7 +365,7 @@ export const restore = async (
   workspaceUri: string,
   setUri: SetWorkspaceUri = setRemoteWorkspaceUri,
   connectRemote: ConnectToHost = connectToHost,
-  watchRemoteCli: WatchRemoteCli = RemoteCli.watch,
+  watchRemoteCli: WatchRemoteCli = watchWorkspace,
   notify: ShowNotification = showNotification,
   startProgress: StartWorkspaceProgress = startWorkspaceProgress,
   endProgress: EndWorkspaceProgress = endWorkspaceProgress,
@@ -381,7 +426,7 @@ export const restore = async (
 export const prepare = async (
   workspaceUri: string,
   connectRemote: ConnectToHost = connectToHost,
-  watchRemoteCli: WatchRemoteCli = RemoteCli.watch,
+  watchRemoteCli: WatchRemoteCli = watchWorkspace,
   notify: ShowNotification = showNotification,
   startProgress: StartWorkspaceProgress = startWorkspaceProgress,
   endProgress: EndWorkspaceProgress = endWorkspaceProgress,
@@ -442,7 +487,7 @@ export const connect = async (
   schedule: Schedule = scheduleAfterCommand,
   getHosts: GetConfiguredHosts = getConfiguredHosts,
   showPick: ShowQuickPick = showQuickPick,
-  watchRemoteCli: WatchRemoteCli = RemoteCli.watch,
+  watchRemoteCli: WatchRemoteCli = watchWorkspace,
   notify: ShowNotification = showNotification,
   startProgress: StartWorkspaceProgress = startWorkspaceProgress,
   endProgress: EndWorkspaceProgress = endWorkspaceProgress,

@@ -8,6 +8,8 @@ import type { RemoteLocation } from '../RemoteSshUri/RemoteSshUri.ts'
 import * as BackendRouter from '../BackendRouter/BackendRouter.ts'
 import * as ConnectionError from '../ConnectionError/ConnectionError.ts'
 import { ConnectionSession } from '../ConnectionSession/ConnectionSession.ts'
+import * as ConnectionState from '../ConnectionState/ConnectionState.ts'
+import * as Reconnect from '../Reconnect/Reconnect.ts'
 import { RemoteSshError } from '../RemoteSshError/RemoteSshError.ts'
 import * as ServerCompatibility from '../ServerCompatibility/ServerCompatibility.ts'
 import { installServer } from '../ServerInstaller/ServerInstaller.ts'
@@ -92,8 +94,13 @@ const sshExecutable =
     ? 'C:\\Windows\\System32\\OpenSSH\\ssh.exe'
     : '/usr/bin/ssh'
 
+type OnClose = (error?: Error) => void
+
 interface ConnectionSetup {
   readonly controller: AbortController
+  // Set once the connection has been delivered to its users. Only losing an
+  // established connection starts an automatic reconnection.
+  established: boolean
   readonly operationIds: Set<number>
   promise: Promise<Connection>
   settled: boolean
@@ -184,6 +191,12 @@ const getSshArgs = (
     'StdinNull=no',
     '-o',
     'ConnectTimeout=10',
+    // Detect a silently dropped network within about a minute so the
+    // connection can be re-established instead of hanging.
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=4',
     '-o',
     'StrictHostKeyChecking=accept-new',
     ...getPortArgs(location),
@@ -337,7 +350,7 @@ class RemoteConnection implements Connection {
   private readonly controlPath: string
   private readonly localPort: number
   private readonly location: RemoteLocation
-  private readonly onClose: () => void
+  private readonly onClose: OnClose
   private readonly onProgress: (message: string) => void
   private readonly signal: AbortSignal
   private readonly handleAbort: () => void
@@ -369,7 +382,7 @@ class RemoteConnection implements Connection {
     location: RemoteLocation,
     controlPath: string,
     localPort: number,
-    onClose: () => void,
+    onClose: OnClose,
     onProgress: (message: string) => void,
     signal: AbortSignal,
     allowCompatible = false,
@@ -452,7 +465,7 @@ class RemoteConnection implements Connection {
     }
     this.openRequestWaiters.length = 0
     if (this.isReady) {
-      this.onClose()
+      this.onClose(error)
     }
     if (failed || !this.isReady) {
       void stopMaster(this.controlPath, this.location.target).catch(() => {})
@@ -814,7 +827,7 @@ class RemoteConnection implements Connection {
 
 const spawnConnection = async (
   location: RemoteLocation,
-  onClose: () => void,
+  onClose: OnClose,
   signal: AbortSignal,
   allowCompatible = false,
 ): Promise<RemoteConnection> => {
@@ -845,7 +858,7 @@ const spawnConnection = async (
 
 const createConnection = async (
   location: RemoteLocation,
-  onClose: () => void,
+  onClose: OnClose,
   signal: AbortSignal,
 ): Promise<Connection> => {
   setConnectionProgress(
@@ -856,9 +869,9 @@ const createConnection = async (
     const owner: { session?: ConnectionSession } = {}
     const initial = await spawnConnection(
       location,
-      () => {
+      (error) => {
         if (owner.session) owner.session.connectionClosed(initial)
-        else onClose()
+        else onClose(error)
       },
       signal,
       state.updateMode === 'background',
@@ -939,46 +952,131 @@ const createConnection = async (
   }
 }
 
+const getErrorMessage = (error: unknown): string => {
+  return error instanceof Error ? error.message : String(error)
+}
+
+const reconnectConnection = (
+  location: RemoteLocation,
+  onClose: OnClose,
+  signal: AbortSignal,
+): Promise<Connection> => {
+  return Reconnect.reconnect({
+    connect: () => createConnection(location, onClose, signal),
+    onAttempt: (attempt, maxAttempts) => {
+      ConnectionState.set(location.identity, {
+        attempt,
+        error: ConnectionState.get(location.identity).error,
+        maxAttempts,
+        status: 'reconnecting',
+      })
+    },
+    onRetry: (error) => {
+      const state = ConnectionState.get(location.identity)
+      ConnectionState.set(location.identity, {
+        ...state,
+        error: getErrorMessage(error),
+      })
+    },
+    signal,
+  })
+}
+
+const startConnectionSetup = (
+  location: RemoteLocation,
+  operationIds: Set<number>,
+  reconnecting: boolean,
+): ConnectionSetup => {
+  const { identity } = location
+  const controller = new AbortController()
+  const setup: ConnectionSetup = {
+    controller,
+    established: false,
+    operationIds,
+    promise: undefined as never,
+    settled: false,
+  }
+  const onClose: OnClose = (error) => {
+    controller.abort()
+    if (connections.get(identity) !== setup) {
+      // Disposed or already replaced; nothing to reconnect.
+      return
+    }
+    connectionProgress.delete(identity)
+    connections.delete(identity)
+    if (setup.established) {
+      // The established connection dropped unexpectedly (network loss,
+      // sleep, server restart). Keep the workspace alive and reconnect;
+      // new requests wait for the replacement connection.
+      ConnectionState.set(identity, {
+        attempt: 0,
+        error: error ? getErrorMessage(error) : '',
+        maxAttempts: Reconnect.reconnectDelays.length,
+        status: 'reconnecting',
+      })
+      startConnectionSetup(location, new Set(), true)
+    } else if (reconnecting) {
+      ConnectionState.set(identity, {
+        error: error
+          ? getErrorMessage(error)
+          : 'Remote SSH connection closed while reconnecting',
+        status: 'disconnected',
+      })
+    }
+  }
+  const connection = reconnecting
+    ? reconnectConnection(location, onClose, controller.signal)
+    : createConnection(location, onClose, controller.signal)
+  const markEstablished = async (): Promise<Connection> => {
+    const value = await connection
+    if (connections.get(identity) === setup) {
+      setup.established = true
+    }
+    return value
+  }
+  setup.promise = markEstablished()
+  // Handle both outcomes in the same promise turn so cleanup stays ordered with connection users.
+  // eslint-disable-next-line unicorn/prefer-then-catch
+  void setup.promise.then(
+    () => {
+      setup.settled = true
+      if (
+        connections.get(identity) === setup &&
+        ConnectionState.get(identity).status !== 'connected'
+      ) {
+        ConnectionState.set(identity, { status: 'connected' })
+      }
+    },
+    (error) => {
+      setup.settled = true
+      controller.abort()
+      if (connections.get(identity) !== setup) {
+        return
+      }
+      connections.delete(identity)
+      if (reconnecting) {
+        ConnectionState.set(identity, {
+          error: getErrorMessage(error),
+          status: 'disconnected',
+        })
+      }
+    },
+  )
+  connections.set(identity, setup)
+  return setup
+}
+
 const getConnection = async (
   location: RemoteLocation,
   operationId?: number,
 ): Promise<Connection> => {
   let setup = connections.get(location.identity)
   if (!setup) {
-    const controller = new AbortController()
-    const onClose = (): void => {
-      controller.abort()
-      connectionProgress.delete(location.identity)
-      if (connections.get(location.identity) === setup) {
-        connections.delete(location.identity)
-      }
-    }
-    const created: ConnectionSetup = {
-      controller,
-      operationIds: new Set(
-        typeof operationId === 'number' ? [operationId] : [],
-      ),
-      promise: undefined as never,
-      settled: false,
-    }
-    setup = created
-    const connection = createConnection(location, onClose, controller.signal)
-    created.promise = connection
-    // Handle both outcomes in the same promise turn so cleanup stays ordered with connection users.
-    // eslint-disable-next-line unicorn/prefer-then-catch
-    void connection.then(
-      () => {
-        created.settled = true
-      },
-      () => {
-        created.settled = true
-        controller.abort()
-        if (connections.get(location.identity) === created) {
-          connections.delete(location.identity)
-        }
-      },
+    setup = startConnectionSetup(
+      location,
+      new Set(typeof operationId === 'number' ? [operationId] : []),
+      false,
     )
-    connections.set(location.identity, created)
   } else if (typeof operationId === 'number') {
     // A workspace-open request can first reach the remote filesystem through
     // an unscoped stat before the Remote SSH extension joins with its progress
@@ -987,6 +1085,19 @@ const getConnection = async (
     setup.operationIds.add(operationId)
   }
   return setup.promise
+}
+
+export const getConnectionState = (
+  location: RemoteLocation,
+): ConnectionState.ConnectionState => {
+  return ConnectionState.get(location.identity)
+}
+
+export const waitForConnectionState = (
+  location: RemoteLocation,
+  version: number,
+): Promise<ConnectionState.ConnectionState> => {
+  return ConnectionState.waitForChange(location.identity, version)
 }
 
 export const cancelConnectionSetup = (
@@ -1037,6 +1148,7 @@ export const connectWorkspaceBackend = async (
 export const disposeWorkspace = async (
   location: RemoteLocation,
 ): Promise<void> => {
+  ConnectionState.dispose(location.identity)
   const setup = connections.get(location.identity)
   if (!setup) {
     return
@@ -1096,6 +1208,7 @@ export const dispose = (): void => {
   for (const setup of connections.values()) setup.controller.abort()
   connections.clear()
   connectionProgress.clear()
+  ConnectionState.clear()
 }
 
 export const _getSshArgs = getSshArgs

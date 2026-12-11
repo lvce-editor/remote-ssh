@@ -7,6 +7,7 @@ import {
 } from '@lvce-editor/api'
 import * as Cloudflare from '../../../../shared/src/parts/Cloudflare/Cloudflare.ts'
 import * as Connect from '../Connect/Connect.ts'
+import * as ConnectionMonitor from '../ConnectionMonitor/ConnectionMonitor.ts'
 import { fileSystem } from '../FileSystem/FileSystem.ts'
 import * as ProcessConnection from '../ProcessConnection/ProcessConnection.ts'
 import * as RemoteCli from '../RemoteCli/RemoteCli.ts'
@@ -32,6 +33,7 @@ const disposeWorkspace = async (
 ): Promise<void> => {
   ProcessConnection.disposeWorkspace(workspaceUri)
   RemoteCli.stopWorkspace(workspaceUri)
+  ConnectionMonitor.stopWorkspace(workspaceUri)
   await Rpc.invoke(
     'SshWorkspace.disposeWorkspace',
     workspaceUri,
@@ -114,6 +116,7 @@ export const activate = async (): Promise<void> => {
     await Connect.disposeWorkspaceProgress()
     state.portProviderRegistration?.dispose()
     state.portProviderRegistration = undefined
+    ConnectionMonitor.stop()
     WorkspaceConnection.reset()
     throw error
   }
@@ -126,6 +129,7 @@ export const deactivate = async (): Promise<void> => {
   state.portProviderRegistration = undefined
   ProcessConnection.dispose()
   RemoteCli.stop()
+  ConnectionMonitor.stop()
   WorkspaceConnection.reset()
   await Rpc.dispose()
 }

@@ -28,4 +28,5 @@ export const commandMap = {
   'SshWorkspace.getForwardedPorts': SshWorkspace.getForwardedPorts,
   'SshWorkspace.request': SshWorkspace.request,
   'SshWorkspace.stopForwardPort': SshWorkspace.stopForwardPort,
+  'SshWorkspace.waitForConnectionState': SshWorkspace.waitForConnectionState,
 }

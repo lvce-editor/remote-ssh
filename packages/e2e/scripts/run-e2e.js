@@ -738,6 +738,74 @@ const expectTextInputFallback = async (page) => {
   await expect(page.locator('.QuickPickItemLabel')).toHaveCount(0)
 }
 
+const getSshMasterProcesses = async (port) => {
+  const pids = []
+  for (const entry of await readdir('/proc')) {
+    if (!/^\d+$/.test(entry)) {
+      continue
+    }
+    try {
+      const name = await readFile(`/proc/${entry}/comm`, 'utf8')
+      const args = (await readFile(`/proc/${entry}/cmdline`, 'utf8')).split(
+        '\0',
+      )
+      const portIndex = args.indexOf('-p')
+      if (
+        name.trim() === 'ssh' &&
+        args.includes('-M') &&
+        args.some((arg) => arg.includes('lvce-remote-ssh-')) &&
+        portIndex !== -1 &&
+        args[portIndex + 1] === port
+      ) {
+        pids.push(Number(entry))
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT' && error.code !== 'ESRCH') {
+        throw error
+      }
+    }
+  }
+  return pids
+}
+
+// Abruptly ending the SSH session must reconnect the open workspace without
+// user interaction.
+const expectAutomaticReconnect = async (page, sshServer, workspacePath) => {
+  const port = /-p (\d+)/.exec(sshServer.fixture.target)?.[1]
+  expect(port).toBeDefined()
+  const masters = await getSshMasterProcesses(port)
+  expect(masters.length).toBeGreaterThan(0)
+  const connectionCount = sshServer.getConnectionCount()
+  for (const pid of masters) {
+    process.kill(pid, 'SIGKILL')
+  }
+  await expect(async () => {
+    const logs = await getSshOutputLogs(page)
+    expect(logs).toContain('Lost connection to SSH workspace remote-ssh://')
+    expect(logs).toMatch(
+      /Reconnected to SSH workspace remote-ssh:\/\/\S+ in \d+ ms/,
+    )
+  }).toPass({ timeout: 60_000 })
+  expect(sshServer.getConnectionCount()).toBeGreaterThan(connectionCount)
+  await expect(page.locator('.WorkspaceProgressDialog')).toHaveCount(0)
+  const fileName = 'created-after-reconnect.txt'
+  await writeFile(join(workspacePath, fileName), 'REMOTE_RECONNECT_SENTINEL')
+  await page.keyboard.press('Control+p')
+  const fileSearch = page.locator('.QuickPick input')
+  await expect(fileSearch).toBeVisible()
+  await fileSearch.fill(fileName)
+  await expect(page.locator('.QuickPick')).toContainText(fileName, {
+    timeout: 30_000,
+  })
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.QuickPick')).toHaveCount(0)
+  await expect(page.locator('.Editor')).toContainText(
+    'REMOTE_RECONNECT_SENTINEL',
+    { timeout: 30_000 },
+  )
+  console.log('PASS automatic reconnect after the SSH session was killed')
+}
+
 const runRealSshTest = async () => {
   const sshServer = await createSshServer()
   if (!sshServer) {
@@ -1142,6 +1210,7 @@ const runRealSshTest = async () => {
     console.log(
       'PASS live SSH output channel: progress and connection duration',
     )
+    await expectAutomaticReconnect(page, sshServer, cliWorkspacePath)
     // The error fixture writes a file at remoteRoot to simulate a blocked
     // install, so clear the successful server installation before running it.
     await rm(remoteRoot, { force: true, recursive: true })
