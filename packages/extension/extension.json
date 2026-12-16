@@ -31,7 +31,9 @@
     "onCommand:remote-ssh.request",
     "onPorts:remote-ssh",
     "onCommand:remote-ssh.cloudflare",
-    "onCommand:remote-ssh.disposeWorkspace"
+    "onCommand:remote-ssh.disposeWorkspace",
+    "onCommand:remote-ssh.download",
+    "onExplorerContextMenu"
   ],
   "commands": [
     {
@@ -60,6 +62,10 @@
     },
     {
       "id": "remote-ssh.stopForwardPort",
+      "internal": true
+    },
+    {
+      "id": "remote-ssh.download",
       "internal": true
     },
     {
