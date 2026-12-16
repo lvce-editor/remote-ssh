@@ -6,6 +6,13 @@ Select **Remote SSH** in the **Output** panel to see timestamped connection
 progress and errors. Connections and restored workspaces include their elapsed time in milliseconds,
 measured from the start of the connection attempt until the workspace opens.
 
+Right-click a remote file or folder in the Explorer and select **Download** to
+copy it into your Downloads folder (`XDG_DOWNLOAD_DIR` or `~/Downloads`).
+Folders are copied recursively; existing local files are never overwritten, so
+a repeated download receives a numbered name such as `file (1).txt`. While a
+download runs, the status bar shows a spinning **Downloading: name** item,
+which is removed when the download completes or fails.
+
 ## Authenticated remote web workspaces
 
 The separate web-compatible `builtin.remote-server` connector connects the

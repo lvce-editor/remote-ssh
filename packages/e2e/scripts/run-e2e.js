@@ -806,6 +806,85 @@ const expectAutomaticReconnect = async (page, sshServer, workspacePath) => {
   console.log('PASS automatic reconnect after the SSH session was killed')
 }
 
+const recordDownloadStatusItems = async (page) => {
+  // Downloads of small fixtures finish quickly, so record every rendered
+  // download item instead of racing a visibility assertion.
+  await page.evaluate(() => {
+    const seen = []
+    globalThis.__remoteSshDownloadStatusItems = seen
+    const record = () => {
+      for (const item of document.querySelectorAll('.StatusBarItem')) {
+        const text = item.textContent || ''
+        if (!text.startsWith('Downloading: ')) {
+          continue
+        }
+        const entry = `${text}|${item.querySelector('.Spinning') ? 'spinning' : 'static'}`
+        if (!seen.includes(entry)) {
+          seen.push(entry)
+        }
+      }
+    }
+    new MutationObserver(record).observe(document.body, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    })
+    record()
+  })
+}
+
+const downloadFromExplorer = async (page, label) => {
+  await page
+    .locator(`.TreeItem[aria-label="${label}"]`)
+    .click({ button: 'right' })
+  const menuItem = page.locator('.MenuItem').filter({ hasText: /^Download$/ })
+  await expect(menuItem).toBeVisible({ timeout: 10_000 })
+  await menuItem.click()
+  await expect(menuItem).toHaveCount(0)
+}
+
+const verifyExplorerDownloads = async (page, downloadDir, initialContent) => {
+  await recordDownloadStatusItems(page)
+  await downloadFromExplorer(page, 'folder')
+  await expect
+    .poll(
+      () =>
+        readFile(join(downloadDir, 'folder', 'nested.txt'), 'utf8').catch(
+          () => '',
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe('nested')
+  // Concurrent downloads of the same file keep both copies.
+  await downloadFromExplorer(page, 'file.txt')
+  await downloadFromExplorer(page, 'file.txt')
+  await expect
+    .poll(async () => (await readdir(downloadDir)).toSorted(), {
+      timeout: 30_000,
+    })
+    .toEqual(['file (1).txt', 'file.txt', 'folder'])
+  for (const name of ['file.txt', 'file (1).txt']) {
+    await expect
+      .poll(() => readFile(join(downloadDir, name), 'utf8'), {
+        timeout: 10_000,
+      })
+      .toBe(initialContent)
+  }
+  await expect(
+    page.locator('.StatusBarItem').filter({ hasText: 'Downloading:' }),
+  ).toHaveCount(0, { timeout: 10_000 })
+  const seen = await page.evaluate(
+    () => globalThis.__remoteSshDownloadStatusItems,
+  )
+  expect(seen).toContain('Downloading: folder|spinning')
+  expect(seen).toContain('Downloading: file.txt|spinning')
+  expect(seen.some((entry) => entry.endsWith('|static'))).toBe(false)
+  console.log(
+    'PASS explorer download: spinning status bar item shown and removed',
+  )
+}
+
 const runRealSshTest = async () => {
   const sshServer = await createSshServer()
   if (!sshServer) {
@@ -865,6 +944,7 @@ const runRealSshTest = async () => {
     const cacheRoot = join(runtimeRoot, 'cache')
     const dataRoot = join(runtimeRoot, 'data')
     const homeRoot = join(runtimeRoot, 'home')
+    const downloadRoot = join(runtimeRoot, 'downloads')
     const sshRoot = join(homeRoot, '.ssh')
     const sshConfigPath = join(sshRoot, 'config')
     await Promise.all([
@@ -894,6 +974,7 @@ const runRealSshTest = async () => {
         XDG_CACHE_HOME: cacheRoot,
         XDG_CONFIG_HOME: configRoot,
         XDG_DATA_HOME: dataRoot,
+        XDG_DOWNLOAD_DIR: downloadRoot,
       },
       onlyExtensionPath: undefined,
       port,
@@ -1002,6 +1083,12 @@ const runRealSshTest = async () => {
     expect(sshServer.getConnectionCount()).toBe(connectionCount)
     expect(sshServer.getOutput()).not.toContain('python')
     expect(getArtifactRequestCount()).toBe(2)
+    await verifyExplorerDownloads(
+      page,
+      downloadRoot,
+      sshServer.fixture.initialContent,
+    )
+    expect(sshServer.getConnectionCount()).toBe(connectionCount)
     for (let attempt = 0; attempt < 2; attempt++) {
       await page.keyboard.press('Control+p')
       const fileSearch = page.locator('.QuickPick input')

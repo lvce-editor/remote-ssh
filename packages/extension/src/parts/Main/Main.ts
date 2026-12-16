@@ -8,6 +8,7 @@ import {
 import * as Cloudflare from '../../../../shared/src/parts/Cloudflare/Cloudflare.ts'
 import * as Connect from '../Connect/Connect.ts'
 import * as ConnectionMonitor from '../ConnectionMonitor/ConnectionMonitor.ts'
+import * as Download from '../Download/Download.ts'
 import { fileSystem } from '../FileSystem/FileSystem.ts'
 import * as ProcessConnection from '../ProcessConnection/ProcessConnection.ts'
 import * as RemoteCli from '../RemoteCli/RemoteCli.ts'
@@ -16,6 +17,7 @@ import * as WorkspaceConnection from '../WorkspaceConnection/WorkspaceConnection
 
 const state = {
   activated: false,
+  downloadMenuRegistration: undefined as { dispose: () => void } | undefined,
   portProviderRegistration: undefined as { dispose: () => void } | undefined,
 }
 
@@ -69,6 +71,11 @@ export const activate = async (): Promise<void> => {
       },
       scheme: 'remote-ssh',
     })
+    state.downloadMenuRegistration = Download.registerMenu()
+    registerCommand({
+      execute: (uri: string) => Download.download(uri),
+      id: Download.commandId,
+    })
     registerCommand({
       execute: Cloudflare.openConnections,
       id: 'remote-ssh.cloudflare',
@@ -116,6 +123,8 @@ export const activate = async (): Promise<void> => {
     await Connect.disposeWorkspaceProgress()
     state.portProviderRegistration?.dispose()
     state.portProviderRegistration = undefined
+    state.downloadMenuRegistration?.dispose()
+    state.downloadMenuRegistration = undefined
     ConnectionMonitor.stop()
     WorkspaceConnection.reset()
     throw error
@@ -127,6 +136,8 @@ export const deactivate = async (): Promise<void> => {
   await Connect.disposeWorkspaceProgress()
   state.portProviderRegistration?.dispose()
   state.portProviderRegistration = undefined
+  state.downloadMenuRegistration?.dispose()
+  state.downloadMenuRegistration = undefined
   ProcessConnection.dispose()
   RemoteCli.stop()
   ConnectionMonitor.stop()
