@@ -1,11 +1,6 @@
 import { match, strictEqual, throws } from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  _getInstallProgressMessage,
-  _getRemoteCommand,
-  _getSshArgs,
-  _validatePort,
-} from '../src/parts/SshTransport/SshTransport.ts'
+import { _getInstallProgressMessage, _getRemoteCommand, _getSshArgs, _validatePort } from '../src/parts/SshTransport/SshTransport.ts'
 
 void test('keeps the SSH master in the foreground with stdin connected', () => {
   const args = _getSshArgs({
@@ -63,8 +58,7 @@ void test('validates forwarded port numbers before opening an SSH connection', (
 })
 
 void test('selects a separate installation and handshake for each frontend version', async () => {
-  const { manifest, selectFrontendVersion } =
-    await import('../src/parts/ServerManifest/ServerManifest.ts')
+  const { manifest, selectFrontendVersion } = await import('../src/parts/ServerManifest/ServerManifest.ts')
   const older = _getRemoteCommand(selectFrontendVersion(manifest, '0.120.9'))
   const newer = _getRemoteCommand(selectFrontendVersion(manifest, '0.120.10'))
   match(older, /servers\/dev-editor-0\.120\.9\//)
@@ -73,14 +67,7 @@ void test('selects a separate installation and handshake for each frontend versi
 })
 
 void test('shows the selected server version while installing', async () => {
-  const { manifest, selectFrontendVersion } =
-    await import('../src/parts/ServerManifest/ServerManifest.ts')
-  strictEqual(
-    _getInstallProgressMessage(manifest),
-    'Installing the LVCE Editor server… (dev)',
-  )
-  strictEqual(
-    _getInstallProgressMessage(selectFrontendVersion(manifest, '0.120.10')),
-    'Installing the LVCE Editor server… (dev-editor-0.120.10)',
-  )
+  const { manifest, selectFrontendVersion } = await import('../src/parts/ServerManifest/ServerManifest.ts')
+  strictEqual(_getInstallProgressMessage(manifest), 'Installing the LVCE Editor server… (dev)')
+  strictEqual(_getInstallProgressMessage(selectFrontendVersion(manifest, '0.120.10')), 'Installing the LVCE Editor server… (dev-editor-0.120.10)')
 })

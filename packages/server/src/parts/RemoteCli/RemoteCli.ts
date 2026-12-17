@@ -1,10 +1,5 @@
 import { chmod, mkdir, rm, stat, writeFile } from 'node:fs/promises'
-import {
-  createConnection,
-  createServer,
-  type Server,
-  type Socket,
-} from 'node:net'
+import { createConnection, createServer, type Server, type Socket } from 'node:net'
 import path from 'node:path'
 
 export interface OpenRequest {
@@ -79,10 +74,7 @@ const connect = (socketPath: string): Promise<Socket> => {
   })
 }
 
-export const resolveOpenRequest = async (
-  args: readonly string[],
-  cwd = process.cwd(),
-): Promise<OpenRequest> => {
+export const resolveOpenRequest = async (args: readonly string[], cwd = process.cwd()): Promise<OpenRequest> => {
   const invalidOption = args.find((arg) => arg.startsWith('-'))
   if (invalidOption) {
     throw new Error(`Unsupported LVCE CLI option: ${invalidOption}`)
@@ -100,10 +92,7 @@ export const resolveOpenRequest = async (
   }
 }
 
-export const requestOpen = async (
-  socketPath: string,
-  request: OpenRequest,
-): Promise<void> => {
+export const requestOpen = async (socketPath: string, request: OpenRequest): Promise<void> => {
   const socket = await connect(socketPath)
   try {
     writeJson(socket, request)
@@ -121,8 +110,7 @@ export const run = async (
   serverVersion: string,
   editorVersion: string,
   args = process.argv.slice(3),
-  writeOutput: (value: string) => unknown = (value) =>
-    process.stdout.write(value),
+  writeOutput: (value: string) => unknown = (value) => process.stdout.write(value),
 ): Promise<void> => {
   if (args.length === 1 && (args[0] === '-v' || args[0] === '--version')) {
     writeOutput(`${editorVersion}\n`)
@@ -132,15 +120,8 @@ export const run = async (
   await requestOpen(getSocketPath(root, serverVersion), request)
 }
 
-export const prepare = async (
-  root: string,
-  nodePath: string,
-  serverPath: string,
-  installationVersion?: string,
-): Promise<string> => {
-  const binDirectory = installationVersion
-    ? path.join(root, 'bin', installationVersion)
-    : path.join(root, 'bin')
+export const prepare = async (root: string, nodePath: string, serverPath: string, installationVersion?: string): Promise<string> => {
+  const binDirectory = installationVersion ? path.join(root, 'bin', installationVersion) : path.join(root, 'bin')
   await mkdir(binDirectory, { mode: 0o700, recursive: true })
   const executablePath = path.join(binDirectory, 'lvce')
   const contents = `#!/bin/sh\nLVCE_REMOTE_SSH_ROOT=${escapeShell(root)} exec ${escapeShell(nodePath)} ${escapeShell(serverPath)} cli "$@"\n`
@@ -163,11 +144,7 @@ const parseRequest = (line: string): OpenRequest => {
   return value as OpenRequest
 }
 
-export const listen = async (
-  root: string,
-  version: string,
-  handleRequest: (request: OpenRequest) => boolean | Promise<boolean>,
-): Promise<Server> => {
+export const listen = async (root: string, version: string, handleRequest: (request: OpenRequest) => boolean | Promise<boolean>): Promise<Server> => {
   const socketPath = getSocketPath(root, version)
   await mkdir(path.dirname(socketPath), { mode: 0o700, recursive: true })
   await rm(socketPath, { force: true })
@@ -198,11 +175,7 @@ export const listen = async (
   return server
 }
 
-export const close = async (
-  server: Server,
-  root: string,
-  version: string,
-): Promise<void> => {
+export const close = async (server: Server, root: string, version: string): Promise<void> => {
   await new Promise<void>((resolve) => server.close(() => resolve()))
   await rm(getSocketPath(root, version), { force: true })
 }

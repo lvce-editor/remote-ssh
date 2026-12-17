@@ -40,30 +40,12 @@ void test('HTTP previews preserve targets, isolate grants and revoke with the se
         'x-lvce-protocol': '1',
       },
     })
-  const pair = await post(
-    '/auth/pair',
-    new URL(gateway.pairingUrl!).hash.slice(7),
-  )
+  const pair = await post('/auth/pair', new URL(gateway.pairingUrl!).hash.slice(7))
   const { sessionToken } = (await pair.json()) as { sessionToken: string }
-  strictEqual(
-    (await post(`/auth/http-preview?port=${port}`, 'invalid')).status,
-    401,
-  )
-  strictEqual(
-    (
-      await post(
-        `/auth/http-preview?port=${port}`,
-        sessionToken,
-        'https://evil.example.com',
-      )
-    ).status,
-    403,
-  )
+  strictEqual((await post(`/auth/http-preview?port=${port}`, 'invalid')).status, 401)
+  strictEqual((await post(`/auth/http-preview?port=${port}`, sessionToken, 'https://evil.example.com')).status, 403)
   for (const invalid of [0, -1, 65536, 1, gateway.localPort])
-    strictEqual(
-      (await post(`/auth/http-preview?port=${invalid}`, sessionToken)).status,
-      400,
-    )
+    strictEqual((await post(`/auth/http-preview?port=${invalid}`, sessionToken)).status, 400)
   const result = await post(`/auth/http-preview?port=${port}`, sessionToken)
   strictEqual(result.status, 200)
   const { previewUrl } = (await result.json()) as { previewUrl: string }
@@ -94,10 +76,7 @@ void test('HTTP previews preserve targets, isolate grants and revoke with the se
   const redirect = await fetch(local + prefix + '/redirect', {
     redirect: 'manual',
   })
-  strictEqual(
-    redirect.headers.get('location'),
-    `${prefix}/nested/page?value=1#section`,
-  )
+  strictEqual(redirect.headers.get('location'), `${prefix}/nested/page?value=1#section`)
   const other = await createRemoteWebGateway({
     allowedOrigin: origin,
     backendPort: 1,
@@ -107,10 +86,7 @@ void test('HTTP previews preserve targets, isolate grants and revoke with the se
     workspacePath: '/other',
   })
   t.after(() => other.close())
-  strictEqual(
-    (await fetch(`http://127.0.0.1:${other.localPort}${prefix}/`)).status,
-    401,
-  )
+  strictEqual((await fetch(`http://127.0.0.1:${other.localPort}${prefix}/`)).status, 401)
   strictEqual((await post('/auth/revoke', sessionToken)).status, 200)
   const expired = await fetch(local + prefix + '/')
   strictEqual(expired.status, 401)
@@ -149,10 +125,7 @@ void test('session expiry invalidates previews and revocation closes active stre
         'x-lvce-protocol': '1',
       },
     })
-  const pair = await post(
-    '/auth/pair',
-    new URL(gateway.pairingUrl!).hash.slice(7),
-  )
+  const pair = await post('/auth/pair', new URL(gateway.pairingUrl!).hash.slice(7))
   const { sessionToken } = (await pair.json()) as { sessionToken: string }
   const grant = await post(`/auth/http-preview?port=${port}`, sessionToken)
   const { previewUrl } = (await grant.json()) as { previewUrl: string }

@@ -17,9 +17,7 @@ export interface DownloadDependencies {
   readonly download: (uri: string) => Promise<unknown>
   readonly log: (message: string) => Promise<void>
   readonly notify: (type: NotificationType, message: string) => Promise<void>
-  readonly registerStatusBarItemProvider: (
-    provider: StatusBarItemProvider,
-  ) => StatusBarItemProviderHandle
+  readonly registerStatusBarItemProvider: (provider: StatusBarItemProvider) => StatusBarItemProviderHandle
 }
 
 const defaultDependencies: DownloadDependencies = {
@@ -40,9 +38,7 @@ export const getDownloadName = (uri: string): string => {
   return last ? decodeURIComponent(last) : url.hostname
 }
 
-export const provideMenuEntries = (
-  context: ExplorerContext,
-): readonly ExplorerContextMenuEntry[] => {
+export const provideMenuEntries = (context: ExplorerContext): readonly ExplorerContextMenuEntry[] => {
   if (!context.uri.startsWith('remote-ssh://')) {
     return []
   }
@@ -60,10 +56,7 @@ const getErrorMessage = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error)
 }
 
-export const download = async (
-  uri: string,
-  dependencies: DownloadDependencies = defaultDependencies,
-): Promise<void> => {
+export const download = async (uri: string, dependencies: DownloadDependencies = defaultDependencies): Promise<void> => {
   const name = getDownloadName(uri)
   // Each download owns its status bar item, so concurrent downloads are shown
   // and removed independently.

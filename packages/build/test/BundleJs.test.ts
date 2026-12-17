@@ -16,10 +16,7 @@ void test('preserves browser entry exports and replaces build constants after st
   context.after(() => rm(directory, { force: true, recursive: true }))
   const input = path.join(directory, 'main.ts')
   const outfile = path.join(directory, 'main.mjs')
-  await writeFile(
-    input,
-    'declare const __VERSION__: string; export const version: string = __VERSION__',
-  )
+  await writeFile(input, 'declare const __VERSION__: string; export const version: string = __VERSION__')
 
   await bundleJs({
     define: { __VERSION__: JSON.stringify('v1.2.3') },

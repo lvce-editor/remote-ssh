@@ -19,9 +19,7 @@ test('forwards all file system operations to the SSH node client', async () => {
   const file = 'remote-ssh://example.com/readme.txt'
   const renamed = 'remote-ssh://example.com/renamed.txt'
 
-  await expect(fileSystem.readDirWithFileTypes(root)).resolves.toEqual([
-    { name: 'home', type: 3 },
-  ])
+  await expect(fileSystem.readDirWithFileTypes(root)).resolves.toEqual([{ name: 'home', type: 3 }])
   const blob = await fileSystem.readFile(file)
   await expect(blob.text()).resolves.toBe('hello')
   await fileSystem.writeFile(file, 'updated')
@@ -47,9 +45,7 @@ test('preserves binary file content', async () => {
 
   const blob = await fileSystem.readFile('remote-ssh://example.com/image.png')
 
-  expect(new Uint8Array(await blob.arrayBuffer())).toEqual(
-    new Uint8Array([0, 255, 1, 128]),
-  )
+  expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([0, 255, 1, 128]))
   expect(blob.type).toBe('image/png')
 })
 
@@ -71,9 +67,7 @@ test('preserves SSH client errors', async () => {
     },
   })
 
-  await expect(
-    fileSystem.readFile('remote-ssh://example.com/root/secret'),
-  ).rejects.toThrow('Permission denied')
+  await expect(fileSystem.readFile('remote-ssh://example.com/root/secret')).rejects.toThrow('Permission denied')
 })
 
 test('preserves SSH stat errors', async () => {
@@ -84,9 +78,7 @@ test('preserves SSH stat errors', async () => {
     },
   })
 
-  await expect(
-    fileSystem.stat('remote-ssh://example.com/root/secret'),
-  ).rejects.toBe(error)
+  await expect(fileSystem.stat('remote-ssh://example.com/root/secret')).rejects.toBe(error)
 })
 
 test('logs verbose file and folder reads with elapsed time', async () => {
@@ -114,10 +106,7 @@ test('logs verbose file and folder reads with elapsed time', async () => {
   await fileSystem.readFile('remote-ssh://user@example.com/readme.txt')
   await fileSystem.readDirWithFileTypes('remote-ssh://user@example.com/project')
 
-  expect(messages).toEqual([
-    'Read file /readme.txt completed in 2.5 ms',
-    'Read folder /project completed in 2.5 ms',
-  ])
+  expect(messages).toEqual(['Read file /readme.txt completed in 2.5 ms', 'Read folder /project completed in 2.5 ms'])
 })
 
 test('keeps file read results and errors when verbose logging fails', async () => {
@@ -147,9 +136,7 @@ test('keeps file read results and errors when verbose logging fails', async () =
       now: () => 0,
     },
   })
-  await expect(
-    failingFileSystem.readFile('remote-ssh://example.com/secret'),
-  ).rejects.toBe(originalError)
+  await expect(failingFileSystem.readFile('remote-ssh://example.com/secret')).rejects.toBe(originalError)
 })
 
 test('does not log reads in default mode', async () => {
@@ -198,34 +185,18 @@ test('measures overlapping reads independently', async () => {
   second.resolve('aGVsbG8=')
   await secondRead
 
-  expect(messages).toEqual([
-    'Read file /first.txt completed in 12.0 ms',
-    'Read file /second.txt completed in 19.0 ms',
-  ])
+  expect(messages).toEqual(['Read file /first.txt completed in 12.0 ms', 'Read file /second.txt completed in 19.0 ms'])
 })
 
 test('directory versions are requested without a remote directory transfer', async () => {
-  const invoke = jest.fn(
-    async (_method: string, ..._params: readonly unknown[]) =>
-      'connection:version',
-  )
+  const invoke = jest.fn(async (_method: string, ..._params: readonly unknown[]) => 'connection:version')
   const fileSystem = createRemoteFileSystem({ invoke })
-  await expect(
-    fileSystem.getDirectoryVersion('remote-ssh://host/workspace'),
-  ).resolves.toBe('connection:version')
+  await expect(fileSystem.getDirectoryVersion('remote-ssh://host/workspace')).resolves.toBe('connection:version')
   expect(invoke).toHaveBeenCalledTimes(1)
-  expect(invoke).toHaveBeenCalledWith(
-    'SshFileSystem.getDirectoryVersion',
-    'remote-ssh://host/workspace',
-  )
+  expect(invoke).toHaveBeenCalledWith('SshFileSystem.getDirectoryVersion', 'remote-ssh://host/workspace')
 })
 
-test.each([null, 3, ''])(
-  'invalid directory version %s is treated as unsupported',
-  async (value) => {
-    const fileSystem = createRemoteFileSystem({ invoke: async () => value })
-    await expect(
-      fileSystem.getDirectoryVersion('remote-ssh://host/workspace'),
-    ).resolves.toBeNull()
-  },
-)
+test.each([null, 3, ''])('invalid directory version %s is treated as unsupported', async (value) => {
+  const fileSystem = createRemoteFileSystem({ invoke: async () => value })
+  await expect(fileSystem.getDirectoryVersion('remote-ssh://host/workspace')).resolves.toBeNull()
+})

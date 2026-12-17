@@ -33,19 +33,10 @@ void test('rejects invalid and cross-scheme uris', () => {
   throws(() => parse('not a uri'), /Invalid Remote SSH URI/)
   throws(() => parse('file:///work'), /Expected remote-ssh URI/)
   throws(() => parse('remote-ssh:///work'), /has no host/)
-  throws(
-    () => parse('remote-ssh://user:password@example.com/'),
-    /Passwords are not allowed/,
-  )
+  throws(() => parse('remote-ssh://user:password@example.com/'), /Passwords are not allowed/)
 })
 
 void test('rejects targets that OpenSSH could interpret as options', () => {
-  throws(
-    () => parse('remote-ssh://-oProxyCommand=echo/'),
-    /SSH target must not start with a hyphen/,
-  )
-  throws(
-    () => parse('remote-ssh://-oProxyCommand%3Decho@example.com/'),
-    /SSH target must not start with a hyphen/,
-  )
+  throws(() => parse('remote-ssh://-oProxyCommand=echo/'), /SSH target must not start with a hyphen/)
+  throws(() => parse('remote-ssh://-oProxyCommand%3Decho@example.com/'), /SSH target must not start with a hyphen/)
 })

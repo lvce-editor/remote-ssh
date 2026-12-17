@@ -4,9 +4,7 @@ import { toRemoteSshUri } from '../../../extension/src/parts/SshTarget/SshTarget
 import { dispose } from '../../../node/src/parts/SshProcessRegistry/SshProcessRegistry.ts'
 
 import '../../../node/src/remoteSshProcess.ts'
-const backend = await connectWorkspaceBackend(
-  parse(toRemoteSshUri(process.argv[2])),
-)
+const backend = await connectWorkspaceBackend(parse(toRemoteSshUri(process.argv[2])))
 console.log(JSON.stringify(backend))
 process.stdin.once('data', async () => {
   await dispose()

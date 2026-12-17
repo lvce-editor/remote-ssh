@@ -35,10 +35,7 @@ interface PendingRequest {
 
 interface Rpc {
   readonly close: () => void
-  readonly invoke: (
-    method: string,
-    ...params: readonly unknown[]
-  ) => Promise<unknown>
+  readonly invoke: (method: string, ...params: readonly unknown[]) => Promise<unknown>
 }
 
 const state: {
@@ -74,12 +71,8 @@ const getWebSocketCloseDetail = (event: unknown): string => {
   if (!event || typeof event !== 'object') {
     return ''
   }
-  const code =
-    'code' in event && typeof event.code === 'number' ? event.code : undefined
-  const reason =
-    'reason' in event && typeof event.reason === 'string'
-      ? event.reason.trim()
-      : ''
+  const code = 'code' in event && typeof event.code === 'number' ? event.code : undefined
+  const reason = 'reason' in event && typeof event.reason === 'string' ? event.reason.trim() : ''
   if (code !== undefined && reason) {
     return ` (close code ${code}: ${reason})`
   }
@@ -103,8 +96,7 @@ const getErrorDetail = (error: unknown): string => {
 }
 
 const getHttpErrorHint = (status: number): string => {
-  if (status === 401)
-    return ' Session expired or revoked; generate a new pairing URL.'
+  if (status === 401) return ' Session expired or revoked; generate a new pairing URL.'
   if (status === 429) return ' Too many requests; wait one minute and retry.'
   if (status === 404) {
     return ' The remote server does not provide the WebSocket ticket endpoint.'
@@ -119,9 +111,7 @@ const toError = (value: RpcError | undefined): Error => {
   const code = value?.data?.code ?? value?.code
   return new RemoteServerError(
     value?.message || 'Remote server request failed',
-    typeof code === 'string' || typeof code === 'number'
-      ? String(code)
-      : 'E_REMOTE_SERVER_REQUEST_FAILED',
+    typeof code === 'string' || typeof code === 'number' ? String(code) : 'E_REMOTE_SERVER_REQUEST_FAILED',
   )
 }
 
@@ -134,27 +124,18 @@ const getTicket = async (
   const endpoint = new URL('/auth/websocket-ticket', options.websocketUrl)
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:'
   endpoint.searchParams.set('process', type)
-  for (const [key, value] of Object.entries(params))
-    endpoint.searchParams.set(key, value)
+  for (const [key, value] of Object.entries(params)) endpoint.searchParams.set(key, value)
   let response: Response
   try {
     response = await fetch(endpoint, {
       headers: { authorization: `Bearer ${options.sessionToken}` },
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.any([
-        ...(signal ? [signal] : []),
-        state.authorizationController.signal,
-        AbortSignal.timeout(15_000),
-      ]),
+      signal: AbortSignal.any([...(signal ? [signal] : []), state.authorizationController.signal, AbortSignal.timeout(15_000)]),
     })
   } catch (error) {
     const detail = getErrorDetail(error)
-    throw new RemoteServerError(
-      `Failed to authorize the remote WebSocket: ${detail}.`,
-      'E_REMOTE_SERVER_WEBSOCKET_AUTH_NETWORK_ERROR',
-      error,
-    )
+    throw new RemoteServerError(`Failed to authorize the remote WebSocket: ${detail}.`, 'E_REMOTE_SERVER_WEBSOCKET_AUTH_NETWORK_ERROR', error)
   }
   if (!response.ok) {
     if (response.status === 401 && state.options === options) {
@@ -175,10 +156,7 @@ const getTicket = async (
   }
   const result = (await response.json()) as { readonly ticket?: unknown }
   if (typeof result.ticket !== 'string') {
-    throw new RemoteServerError(
-      'Remote server returned an invalid WebSocket ticket',
-      'E_REMOTE_SERVER_WEBSOCKET_AUTH_INVALID_RESPONSE',
-    )
+    throw new RemoteServerError('Remote server returned an invalid WebSocket ticket', 'E_REMOTE_SERVER_WEBSOCKET_AUTH_INVALID_RESPONSE')
   }
   return result.ticket
 }
@@ -189,29 +167,17 @@ const createWebSocketUrl = async (
   params: Readonly<Record<string, string>> = {},
   signal?: AbortSignal,
 ): Promise<string> => {
-  const container =
-    options.workspaceUri &&
-    ContainerWorkspace.getContainer(options.workspaceUri)
+  const container = options.workspaceUri && ContainerWorkspace.getContainer(options.workspaceUri)
   if (container) params = { ...params, container }
   const { generation } = state
-  const url = new URL(
-    `/websocket/${encodeURIComponent(type)}`,
-    options.websocketUrl,
-  )
-  for (const [key, value] of Object.entries(params))
-    url.searchParams.set(key, value)
+  const url = new URL(`/websocket/${encodeURIComponent(type)}`, options.websocketUrl)
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
   url.searchParams.set('ticket', await getTicket(options, type, params, signal))
-  if (state.options !== options || state.generation !== generation)
-    throw new Error('Remote workspace changed while authorizing')
+  if (state.options !== options || state.generation !== generation) throw new Error('Remote workspace changed while authorizing')
   return url.href
 }
 
-const createRpc = async (
-  options: ConnectionOptions,
-  generation: number,
-  type: string,
-  signal?: AbortSignal,
-): Promise<Rpc> => {
+const createRpc = async (options: ConnectionOptions, generation: number, type: string, signal?: AbortSignal): Promise<Rpc> => {
   const url = await createWebSocketUrl(options, type, {}, signal)
   signal?.throwIfAborted()
   const webSocket = new WebSocket(url)
@@ -225,12 +191,7 @@ const createRpc = async (
   let closed = false
   const { promise: ready, reject, resolve } = Promise.withResolvers<void>()
 
-  const close = (
-    error = new RemoteServerError(
-      'Remote server connection closed',
-      'E_REMOTE_SERVER_CONNECTION_CLOSED',
-    ),
-  ): void => {
+  const close = (error = new RemoteServerError('Remote server connection closed', 'E_REMOTE_SERVER_CONNECTION_CLOSED')): void => {
     if (closed) {
       return
     }
@@ -250,16 +211,7 @@ const createRpc = async (
     }
   }
 
-  const openTimeout = setTimeout(
-    () =>
-      close(
-        new RemoteServerError(
-          'Remote connection timed out',
-          'E_REMOTE_SERVER_CONNECT_TIMEOUT',
-        ),
-      ),
-    30_000,
-  )
+  const openTimeout = setTimeout(() => close(new RemoteServerError('Remote connection timed out', 'E_REMOTE_SERVER_CONNECT_TIMEOUT')), 30_000)
   signal?.addEventListener('abort', disposeConnection, { once: true })
   if (signal?.aborted) disposeConnection()
   void ready.catch(() => {})
@@ -270,20 +222,10 @@ const createRpc = async (
   webSocket.onerror = (event): void => {
     const detail = getWebSocketErrorDetail(event)
     const suffix = detail ? `: ${detail}` : ''
-    close(
-      new RemoteServerError(
-        `Remote server WebSocket failed${suffix}`,
-        'E_REMOTE_SERVER_WEBSOCKET_ERROR',
-      ),
-    )
+    close(new RemoteServerError(`Remote server WebSocket failed${suffix}`, 'E_REMOTE_SERVER_WEBSOCKET_ERROR'))
   }
   webSocket.onclose = (event): void =>
-    close(
-      new RemoteServerError(
-        `Remote server WebSocket closed${getWebSocketCloseDetail(event)}`,
-        'E_REMOTE_SERVER_WEBSOCKET_CLOSED',
-      ),
-    )
+    close(new RemoteServerError(`Remote server WebSocket closed${getWebSocketCloseDetail(event)}`, 'E_REMOTE_SERVER_WEBSOCKET_CLOSED'))
   webSocket.onmessage = (event): void => {
     try {
       const value: unknown = JSON.parse(String(event.data))
@@ -304,13 +246,7 @@ const createRpc = async (
         request.resolve(response.result)
       }
     } catch (error) {
-      close(
-        new RemoteServerError(
-          error instanceof Error ? error.message : String(error),
-          'E_REMOTE_SERVER_INVALID_RESPONSE',
-          error,
-        ),
-      )
+      close(new RemoteServerError(error instanceof Error ? error.message : String(error), 'E_REMOTE_SERVER_INVALID_RESPONSE', error))
       webSocket.close()
     }
   }
@@ -323,23 +259,14 @@ const createRpc = async (
     invoke: async (method, ...params): Promise<unknown> => {
       await ready
       if (closed) {
-        throw new RemoteServerError(
-          'Remote server connection is closed',
-          'E_REMOTE_SERVER_CONNECTION_CLOSED',
-        )
+        throw new RemoteServerError('Remote server connection is closed', 'E_REMOTE_SERVER_CONNECTION_CLOSED')
       }
-      if (pending.size >= 256 || webSocket.bufferedAmount > 1024 * 1024)
-        throw new Error('Remote request queue is full')
+      if (pending.size >= 256 || webSocket.bufferedAmount > 1024 * 1024) throw new Error('Remote request queue is full')
       const id = nextId++
       return new Promise((resolveRequest, rejectRequest) => {
         const timeout = setTimeout(() => {
           pending.delete(id)
-          rejectRequest(
-            new RemoteServerError(
-              'Remote server request timed out',
-              'E_REMOTE_SERVER_REQUEST_TIMEOUT',
-            ),
-          )
+          rejectRequest(new RemoteServerError('Remote server request timed out', 'E_REMOTE_SERVER_REQUEST_TIMEOUT'))
         }, 120_000)
         pending.set(id, {
           reject: rejectRequest,
@@ -351,9 +278,7 @@ const createRpc = async (
         } catch {
           clearTimeout(timeout)
           pending.delete(id)
-          rejectRequest(
-            new Error('Remote request could not be sent; it was not retried'),
-          )
+          rejectRequest(new Error('Remote request could not be sent; it was not retried'))
         }
       })
     },
@@ -398,8 +323,7 @@ const invalidate = async (): Promise<void> => {
 const restoreSession = async (generation: number): Promise<void> => {
   try {
     const options = await Session.load()
-    if (options && generation === state.generation && !state.options)
-      set(options)
+    if (options && generation === state.generation && !state.options) set(options)
   } finally {
     state.restoration = undefined
   }
@@ -411,30 +335,21 @@ export const restore = (): Promise<void> => {
 }
 
 export const assertWorkspace = (uri: string): void => {
-  if (!state.options)
-    throw new Error(
-      'Remote server is not paired; connect with a new pairing URL',
-    )
+  if (!state.options) throw new Error('Remote server is not paired; connect with a new pairing URL')
   const actual = new URL(uri)
   if (
     actual.protocol !== 'remote-server:' ||
-    actual.host !==
-      new URL(state.options.workspaceUri || state.options.websocketUrl).host ||
+    actual.host !== new URL(state.options.workspaceUri || state.options.websocketUrl).host ||
     actual.username ||
     actual.password ||
-    ContainerWorkspace.getContainer(uri) !==
-      (state.options.workspaceUri
-        ? ContainerWorkspace.getContainer(state.options.workspaceUri)
-        : '')
+    ContainerWorkspace.getContainer(uri) !== (state.options.workspaceUri ? ContainerWorkspace.getContainer(state.options.workspaceUri) : '')
   ) {
     throw new Error('Remote resource belongs to a different server')
   }
 }
 
 export const getStatus = (): string =>
-  state.options
-    ? `Paired with ${new URL(state.options.websocketUrl).host}`
-    : 'Disconnected; connect with a new pairing URL'
+  state.options ? `Paired with ${new URL(state.options.websocketUrl).host}` : 'Disconnected; connect with a new pairing URL'
 
 export const revoke = async (): Promise<void> => {
   if (!state.options) {
@@ -463,24 +378,13 @@ export const revoke = async (): Promise<void> => {
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
   })
-  if (!response.ok && response.status !== 401)
-    throw new Error(
-      'Disconnected locally; remote revocation failed. Run revoke-web on the server.',
-    )
+  if (!response.ok && response.status !== 401) throw new Error('Disconnected locally; remote revocation failed. Run revoke-web on the server.')
 }
 
-export const invokeProcess = async (
-  type: string,
-  method: string,
-  ...params: readonly unknown[]
-): Promise<unknown> => {
+export const invokeProcess = async (type: string, method: string, ...params: readonly unknown[]): Promise<unknown> => {
   if (!state.options) await restore()
   const { options } = state
-  if (!options)
-    throw new RemoteServerError(
-      'Remote server is not paired',
-      'E_REMOTE_SERVER_NOT_PAIRED',
-    )
+  if (!options) throw new RemoteServerError('Remote server is not paired', 'E_REMOTE_SERVER_NOT_PAIRED')
   const { generation } = state
   let promise = state.rpcs.get(type)
   if (!promise) {
@@ -491,26 +395,16 @@ export const invokeProcess = async (
     })
   }
   const rpc = await promise
-  if (state.options !== options || state.generation !== generation)
-    throw new Error('Remote workspace changed')
+  if (state.options !== options || state.generation !== generation) throw new Error('Remote workspace changed')
   return rpc.invoke(method, ...params)
 }
 
-export const invoke = async (
-  method: string,
-  ...params: readonly unknown[]
-): Promise<unknown> => invokeProcess('file-system-process', method, ...params)
+export const invoke = async (method: string, ...params: readonly unknown[]): Promise<unknown> =>
+  invokeProcess('file-system-process', method, ...params)
 
-export const getWebSocketUrl = async (
-  type: string,
-  params: Readonly<Record<string, string>> = {},
-): Promise<string> => {
+export const getWebSocketUrl = async (type: string, params: Readonly<Record<string, string>> = {}): Promise<string> => {
   if (!state.options) await restore()
-  if (!state.options)
-    throw new RemoteServerError(
-      'Remote server is not paired',
-      'E_REMOTE_SERVER_NOT_PAIRED',
-    )
+  if (!state.options) throw new RemoteServerError('Remote server is not paired', 'E_REMOTE_SERVER_NOT_PAIRED')
   return createWebSocketUrl(state.options, type, params)
 }
 
@@ -537,8 +431,7 @@ export const getGeneration = (): number => state.generation
 export const createBenchmarkRpc = async (signal: AbortSignal): Promise<Rpc> => {
   if (!state.options) await restore()
   const { generation, options } = state
-  if (!options)
-    throw new Error('Connect to a remote server before benchmarking')
+  if (!options) throw new Error('Connect to a remote server before benchmarking')
   return createRpc(options, generation, 'file-system-process', signal)
 }
 
@@ -554,21 +447,13 @@ export const validateAccountSession = async (): Promise<void> => {
     signal: AbortSignal.timeout(15_000),
   })
   if (response.status === 401 && state.options === options) await invalidate()
-  else if (!response.ok)
-    throw new Error(
-      'Remote session unavailable. Check the server and retry connecting from your LVCE account.',
-    )
+  else if (!response.ok) throw new Error('Remote session unavailable. Check the server and retry connecting from your LVCE account.')
 }
 
-export const openContainer = async (
-  workspace: string,
-): Promise<{ id: string; workspacePath: string }> => {
+export const openContainer = async (workspace: string): Promise<{ id: string; workspacePath: string }> => {
   if (!state.options) await restore()
   const { generation, options } = state
-  if (!options)
-    throw new Error(
-      'Connect to a remote server before reopening in a container',
-    )
+  if (!options) throw new Error('Connect to a remote server before reopening in a container')
   assertWorkspace(workspace)
   const endpoint = new URL('/devcontainer/open', options.websocketUrl)
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:'
@@ -577,23 +462,12 @@ export const openContainer = async (
     headers: { authorization: `Bearer ${options.sessionToken}` },
     method: 'POST',
     redirect: 'error',
-    signal: AbortSignal.any([
-      state.authorizationController.signal,
-      AbortSignal.timeout(600_000),
-    ]),
+    signal: AbortSignal.any([state.authorizationController.signal, AbortSignal.timeout(600_000)]),
   })
   const result = await response.json()
-  if (generation !== state.generation)
-    throw new Error('Remote workspace changed while starting the container')
-  if (!response.ok)
-    throw new Error(
-      result.error || 'Update the remote server to enable Dev Containers',
-    )
-  if (
-    !/^[a-f0-9]{32}$/.test(result.id) ||
-    typeof result.workspacePath !== 'string' ||
-    !result.workspacePath.startsWith('/')
-  )
+  if (generation !== state.generation) throw new Error('Remote workspace changed while starting the container')
+  if (!response.ok) throw new Error(result.error || 'Update the remote server to enable Dev Containers')
+  if (!/^[a-f0-9]{32}$/.test(result.id) || typeof result.workspacePath !== 'string' || !result.workspacePath.startsWith('/'))
     throw new Error('Invalid container workspace response')
   return result
 }

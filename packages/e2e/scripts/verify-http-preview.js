@@ -2,19 +2,11 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { expect } from '@playwright/test'
 
-export const verifyHttpPreview = async (
-  page,
-  fixture,
-  terminalInput,
-  terminal,
-) => {
+export const verifyHttpPreview = async (page, fixture, terminalInput, terminal) => {
   const requests = []
   const app = createServer((request, response) => {
     requests.push(request.url)
-    response.setHeader(
-      'content-type',
-      request.url === '/asset.js' ? 'text/javascript' : 'text/html',
-    )
+    response.setHeader('content-type', request.url === '/asset.js' ? 'text/javascript' : 'text/html')
     response.end(
       request.url === '/asset.js'
         ? "document.querySelector('h1').textContent = 'Remote HTTP preview ready'"
@@ -37,14 +29,10 @@ export const verifyHttpPreview = async (
       await link.click({ force: true })
       const frame = page.locator('.SimpleBrowserHtmlPreview iframe')
       await expect(frame).toBeVisible({ timeout: 30_000 })
-      await expect(frame.contentFrame().getByRole('heading')).toHaveText(
-        'Remote HTTP preview ready',
-      )
+      await expect(frame.contentFrame().getByRole('heading')).toHaveText('Remote HTTP preview ready')
       await expect(frame).toHaveAttribute('src', /\/nested\?q=one%20two#part$/)
       await page.evaluate(async () => {
-        const { executeCommand } = await import(
-          document.querySelector('script[type="module"][src]').src
-        )
+        const { executeCommand } = await import(document.querySelector('script[type="module"][src]').src)
         return executeCommand('Layout.hidePreview')
       })
     }
@@ -64,15 +52,11 @@ export const verifyHttpPreview = async (
                 'x-lvce-protocol': '1',
               },
             })
-            if (!response.ok)
-              throw new Error(`Preview probe HTTP ${response.status}`)
+            if (!response.ok) throw new Error(`Preview probe HTTP ${response.status}`)
             return response.json()
           }
           const { sessionToken } = await post('/auth/pair', token)
-          const { previewUrl } = await post(
-            `/auth/http-preview?port=${port}`,
-            sessionToken,
-          )
+          const { previewUrl } = await post(`/auth/http-preview?port=${port}`, sessionToken)
           const iframe = document.createElement('iframe')
           iframe.sandbox = 'allow-scripts allow-forms allow-same-origin'
           iframe.src = previewUrl + 'nested?q=one%20two#part'
@@ -82,9 +66,7 @@ export const verifyHttpPreview = async (
         { pairingUrl: fixture.gateway.pair(), port },
       )
       const frame = probe.locator('iframe')
-      await expect(frame.contentFrame().getByRole('heading')).toHaveText(
-        'Remote HTTP preview ready',
-      )
+      await expect(frame.contentFrame().getByRole('heading')).toHaveText('Remote HTTP preview ready')
       expect(requests).toContain('/nested?q=one%20two')
       expect(requests).toContain('/asset.js')
       await probe.evaluate(() => window.revokePreviewProbe())
@@ -93,9 +75,7 @@ export const verifyHttpPreview = async (
         url.searchParams.set('revoked', '1')
         iframe.src = url.href
       })
-      await expect(frame.contentFrame().locator('body')).toContainText(
-        'Preview expired or disconnected',
-      )
+      await expect(frame.contentFrame().locator('body')).toContainText('Preview expired or disconnected')
     } finally {
       await probe.close()
     }

@@ -1,10 +1,6 @@
 import { deepStrictEqual, rejects, strictEqual } from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  isRetryable,
-  reconnect,
-  reconnectDelays,
-} from '../src/parts/Reconnect/Reconnect.ts'
+import { isRetryable, reconnect, reconnectDelays } from '../src/parts/Reconnect/Reconnect.ts'
 import { RemoteSshError } from '../src/parts/RemoteSshError/RemoteSshError.ts'
 
 void test('starts the first reconnection attempt immediately and backs off', () => {
@@ -81,14 +77,8 @@ void test('does not retry failures that need the user to act', async () => {
     { code: 'E_SSH_AUTHENTICATION_FAILED' },
   )
   strictEqual(calls, 1)
-  strictEqual(
-    isRetryable(new RemoteSshError('changed', 'E_SSH_HOST_KEY_FAILED')),
-    false,
-  )
-  strictEqual(
-    isRetryable(new RemoteSshError('lost', 'E_SSH_CONNECTION_LOST')),
-    true,
-  )
+  strictEqual(isRetryable(new RemoteSshError('changed', 'E_SSH_HOST_KEY_FAILED')), false)
+  strictEqual(isRetryable(new RemoteSshError('lost', 'E_SSH_CONNECTION_LOST')), true)
   strictEqual(isRetryable(new Error('timeout')), true)
 })
 

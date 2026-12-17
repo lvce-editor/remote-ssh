@@ -1,9 +1,5 @@
 import { beforeEach, expect, jest, test } from '@jest/globals'
-import {
-  _reset,
-  getWindowUrl,
-  watch,
-} from '../src/parts/RemoteCli/RemoteCli.ts'
+import { _reset, getWindowUrl, watch } from '../src/parts/RemoteCli/RemoteCli.ts'
 
 beforeEach(() => {
   _reset()
@@ -29,9 +25,7 @@ test('builds a remote file and parent workspace URL', () => {
       uri,
       workspaceUri,
     }),
-  ).toBe(
-    `/?workspace=${encodeURIComponent(workspaceUri)}&openUri=${encodeURIComponent(uri)}`,
-  )
+  ).toBe(`/?workspace=${encodeURIComponent(workspaceUri)}&openUri=${encodeURIComponent(uri)}`)
 })
 
 test('opens requests and continues waiting', async () => {
@@ -56,9 +50,7 @@ test('opens requests and continues waiting', async () => {
   await Promise.resolve()
   await Promise.resolve()
   await Promise.resolve()
-  expect(open).toHaveBeenCalledWith(
-    `/?workspace=${encodeURIComponent('remote-ssh://host/home')}`,
-  )
+  expect(open).toHaveBeenCalledWith(`/?workspace=${encodeURIComponent('remote-ssh://host/home')}`)
   expect(wait).toHaveBeenCalledWith('remote-ssh://host/')
 })
 
@@ -100,14 +92,8 @@ test('logs workspace switches and skips files in the current workspace', async (
   }
 
   expect(log).toHaveBeenCalledTimes(2)
-  expect(log).toHaveBeenNthCalledWith(
-    1,
-    `Switching SSH workspace to ${nextWorkspaceUri}`,
-  )
-  expect(log).toHaveBeenNthCalledWith(
-    2,
-    `Switching SSH workspace to ${anotherWorkspaceUri}`,
-  )
+  expect(log).toHaveBeenNthCalledWith(1, `Switching SSH workspace to ${nextWorkspaceUri}`)
+  expect(log).toHaveBeenNthCalledWith(2, `Switching SSH workspace to ${anotherWorkspaceUri}`)
   expect(openFile).toHaveBeenCalledWith(`${workspaceUri}/package.json`)
 })
 

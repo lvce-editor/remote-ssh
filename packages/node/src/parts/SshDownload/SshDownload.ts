@@ -2,10 +2,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import * as RemoteSshUri from '../RemoteSshUri/RemoteSshUri.ts'
-import {
-  invokeWorkspaceBackend,
-  type InvokeBackend,
-} from '../SshTransport/SshTransport.ts'
+import { invokeWorkspaceBackend, type InvokeBackend } from '../SshTransport/SshTransport.ts'
 
 // Dirent types reported by the remote file-system-process.
 const Directory = 3
@@ -20,10 +17,7 @@ export interface DownloadOptions {
 }
 
 // Matches the editor's own Downloads folder (shared-process PlatformPaths).
-export const getDownloadDir = (
-  env: NodeJS.ProcessEnv = process.env,
-  home: string = homedir(),
-): string => {
+export const getDownloadDir = (env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string => {
   return env.XDG_DOWNLOAD_DIR || path.join(home, 'Downloads')
 }
 
@@ -34,20 +28,10 @@ const toFileUri = (filePath: string): string => {
 }
 
 const isSafeName = (name: unknown): name is string => {
-  return (
-    typeof name === 'string' &&
-    name !== '' &&
-    name !== '.' &&
-    name !== '..' &&
-    !/[/\\\0]/.test(name)
-  )
+  return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\\0]/.test(name)
 }
 
-const getCandidateName = (
-  name: string,
-  index: number,
-  isDirectory: boolean,
-): string => {
+const getCandidateName = (name: string, index: number, isDirectory: boolean): string => {
   if (index === 0) {
     return name
   }
@@ -58,17 +42,9 @@ const getCandidateName = (
 
 // Never overwrite local files: like a browser download, an existing name
 // receives a numbered suffix.
-const createUnique = async (
-  parent: string,
-  name: string,
-  isDirectory: boolean,
-  create: (candidate: string) => Promise<void>,
-): Promise<string> => {
+const createUnique = async (parent: string, name: string, isDirectory: boolean, create: (candidate: string) => Promise<void>): Promise<string> => {
   for (let index = 0; index < maxNameAttempts; index++) {
-    const candidate = path.join(
-      parent,
-      getCandidateName(name, index, isDirectory),
-    )
+    const candidate = path.join(parent, getCandidateName(name, index, isDirectory))
     try {
       await create(candidate)
       return candidate
@@ -83,31 +59,14 @@ const createUnique = async (
 
 export const download = async (
   uri: string,
-  {
-    downloadDir = getDownloadDir(),
-    invokeBackend = invokeWorkspaceBackend,
-  }: DownloadOptions = {},
+  { downloadDir = getDownloadDir(), invokeBackend = invokeWorkspaceBackend }: DownloadOptions = {},
 ): Promise<string> => {
   const location = RemoteSshUri.parse(uri)
-  const invokeFileSystem = (
-    method: string,
-    remotePath: string,
-    ...params: readonly unknown[]
-  ): Promise<unknown> => {
-    return invokeBackend(
-      location,
-      'file-system-process',
-      method,
-      toFileUri(remotePath),
-      ...params,
-    )
+  const invokeFileSystem = (method: string, remotePath: string, ...params: readonly unknown[]): Promise<unknown> => {
+    return invokeBackend(location, 'file-system-process', method, toFileUri(remotePath), ...params)
   }
   const readContent = async (remotePath: string): Promise<Buffer> => {
-    const value = await invokeFileSystem(
-      'FileSystem.readFile',
-      remotePath,
-      'base64',
-    )
+    const value = await invokeFileSystem('FileSystem.readFile', remotePath, 'base64')
     if (typeof value !== 'string') {
       throw new TypeError('Remote SSH read returned invalid content')
     }
@@ -124,14 +83,8 @@ export const download = async (
       throw error
     }
   }
-  const downloadDirectoryContents = async (
-    remotePath: string,
-    localPath: string,
-  ): Promise<void> => {
-    const dirents = await invokeFileSystem(
-      'FileSystem.readDirWithFileTypes',
-      remotePath,
-    )
+  const downloadDirectoryContents = async (remotePath: string, localPath: string): Promise<void> => {
+    const dirents = await invokeFileSystem('FileSystem.readDirWithFileTypes', remotePath)
     if (!Array.isArray(dirents)) {
       throw new TypeError('Remote SSH directory read returned invalid entries')
     }
@@ -171,9 +124,7 @@ export const download = async (
   }
   await mkdir(downloadDir, { recursive: true })
   if (type === Directory) {
-    const target = await createUnique(downloadDir, name, true, (candidate) =>
-      mkdir(candidate),
-    )
+    const target = await createUnique(downloadDir, name, true, (candidate) => mkdir(candidate))
     try {
       await downloadDirectoryContents(location.path, target)
     } catch (error) {
@@ -187,7 +138,5 @@ export const download = async (
     throw new Error(`Not a file or folder: ${location.path}`)
   }
   const content = await readContent(location.path)
-  return createUnique(downloadDir, name, false, (candidate) =>
-    writeFile(candidate, content, { flag: 'wx' }),
-  )
+  return createUnique(downloadDir, name, false, (candidate) => writeFile(candidate, content, { flag: 'wx' }))
 }

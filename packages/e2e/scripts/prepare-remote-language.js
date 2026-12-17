@@ -3,12 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { bundleJs } from '../../build/src/bundleJs.ts'
 
-export const prepareLanguage = async (
-  repository,
-  directory,
-  workspace,
-  container = false,
-) => {
+export const prepareLanguage = async (repository, directory, workspace, container = false) => {
   const directoryPath = join(directory, 'language-extension')
   await mkdir(directoryPath)
   const manifest = {
@@ -39,14 +34,8 @@ export const prepareLanguage = async (
     manifest.activation.push('onCommand:e2e.remote-language.probe')
     manifest.commands.push({ id: 'e2e.remote-language.probe', internal: true })
   }
-  await writeFile(
-    join(directoryPath, 'extension.json'),
-    JSON.stringify(manifest),
-  )
-  await writeFile(
-    join(workspace, 'invalid.ts'),
-    'const remoteCount: number = "invalid"\n',
-  )
+  await writeFile(join(directoryPath, 'extension.json'), JSON.stringify(manifest))
+  await writeFile(join(workspace, 'invalid.ts'), 'const remoteCount: number = "invalid"\n')
   const file = new URL('file:///')
   file.pathname = join(workspace, 'invalid.ts')
   await bundleJs({
@@ -60,25 +49,17 @@ export const prepareLanguage = async (
     outfile: join(directoryPath, 'server.mjs'),
     platform: 'node',
     define: {
-      __LVCE_REMOTE_TYPESCRIPT_MODULE__: JSON.stringify(
-        fileURLToPath(import.meta.resolve('typescript')),
-      ),
+      __LVCE_REMOTE_TYPESCRIPT_MODULE__: JSON.stringify(fileURLToPath(import.meta.resolve('typescript'))),
     },
   })
   if (container) {
     await bundleJs({
-      input: join(
-        repository,
-        'packages/e2e/fixtures/remote-language/container-browser.js',
-      ),
+      input: join(repository, 'packages/e2e/fixtures/remote-language/container-browser.js'),
       outfile: join(directoryPath, 'browser.js'),
       platform: 'browser',
     })
     await bundleJs({
-      input: join(
-        repository,
-        'packages/e2e/fixtures/remote-language/container-server.js',
-      ),
+      input: join(repository, 'packages/e2e/fixtures/remote-language/container-server.js'),
       outfile: join(directoryPath, 'server.mjs'),
       platform: 'node',
     })

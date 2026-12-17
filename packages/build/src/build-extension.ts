@@ -42,9 +42,7 @@ await esbuild.build({
 await esbuild.build({
   bundle: true,
   define: server.define,
-  entryPoints: [
-    path.join(root, 'packages', 'node', 'src', 'remoteSshClient.ts'),
-  ],
+  entryPoints: [path.join(root, 'packages', 'node', 'src', 'remoteSshClient.ts')],
   external: ['electron', 'node:*'],
   format: 'esm',
   outfile: path.join(outdir, 'remoteSshClient.js'),

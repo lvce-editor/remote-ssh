@@ -1,15 +1,7 @@
 import { strictEqual } from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,10 +18,7 @@ const getSshProcesses = async (ownerPid) => {
     try {
       const name = await readFile(`/proc/${entry}/comm`, 'utf8')
       const command = await readFile(`/proc/${entry}/cmdline`, 'utf8')
-      if (
-        name.trim() === 'ssh' &&
-        command.includes(`lvce-remote-ssh-${ownerPid}-`)
-      ) {
+      if (name.trim() === 'ssh' && command.includes(`lvce-remote-ssh-${ownerPid}-`)) {
         pids.push(Number(entry))
       }
     } catch (error) {
@@ -78,21 +67,15 @@ if (process.platform === 'linux') {
       process.stdin.on('end', () => process.exit(0))
     `,
     )
-    for (const mode of process.argv.slice(2).length
-      ? process.argv.slice(2)
-      : ['dispose', 'disconnect', 'SIGTERM', 'SIGKILL']) {
-      const child = fork(
-        new URL('./fixtures/ssh-process-owner.js', import.meta.url),
-        [sshServer.fixture.target, '--ipc-type=node-forked-process'],
-        {
-          env: {
-            ...sshServer.env,
-            LVCE_REMOTE_SSH_REMOTE_ROOT: root,
-            LVCE_REMOTE_SSH_NODE_VERSION: 'test-node',
-          },
-          stdio: ['pipe', 'pipe', 'inherit', 'ipc'],
+    for (const mode of process.argv.slice(2).length ? process.argv.slice(2) : ['dispose', 'disconnect', 'SIGTERM', 'SIGKILL']) {
+      const child = fork(new URL('./fixtures/ssh-process-owner.js', import.meta.url), [sshServer.fixture.target, '--ipc-type=node-forked-process'], {
+        env: {
+          ...sshServer.env,
+          LVCE_REMOTE_SSH_REMOTE_ROOT: root,
+          LVCE_REMOTE_SSH_NODE_VERSION: 'test-node',
         },
-      )
+        stdio: ['pipe', 'pipe', 'inherit', 'ipc'],
+      })
       const ownerPid = child.pid
       const closed = once(child, 'exit')
       const output = createInterface({ input: child.stdout })
@@ -123,15 +106,9 @@ if (process.platform === 'linux') {
           }
           await delay(20)
         }
-        console.log(
-          `${mode}: SSH before=${before.join(',')} remaining=${remaining.join(',') || 'none'}`,
-        )
+        console.log(`${mode}: SSH before=${before.join(',')} remaining=${remaining.join(',') || 'none'}`)
         strictEqual(remaining.length, 0, `${mode} left SSH processes alive`)
-        strictEqual(
-          await portIsOpen(backend.url),
-          false,
-          `${mode} left a forwarding port open`,
-        )
+        strictEqual(await portIsOpen(backend.url), false, `${mode} left a forwarding port open`)
       } finally {
         output.close()
         child.kill('SIGKILL')

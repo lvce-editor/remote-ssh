@@ -1,9 +1,6 @@
 import type { Rpc } from '@lvce-editor/rpc'
 import type { Duplex } from 'node:stream'
-import {
-  NodeForkedProcessRpcParent,
-  WebSocketRpcParent,
-} from '@lvce-editor/rpc'
+import { NodeForkedProcessRpcParent, WebSocketRpcParent } from '@lvce-editor/rpc'
 import { deepStrictEqual, ok } from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
@@ -15,9 +12,7 @@ void test('starts the packaged Remote SSH process and invokes a representative c
   let controlRpc: Rpc | undefined
   let rpc: Rpc | undefined
   try {
-    const processPath = fileURLToPath(
-      new URL('../../extension/dist/remoteSshProcess.js', import.meta.url),
-    )
+    const processPath = fileURLToPath(new URL('../../extension/dist/remoteSshProcess.js', import.meta.url))
     const childRpc = await NodeForkedProcessRpcParent.create({
       commandMap: {},
       path: processPath,
@@ -35,11 +30,7 @@ void test('starts the packaged Remote SSH process and invokes a representative c
       }
       const attach = async (): Promise<void> => {
         try {
-          await childRpc.invokeAndTransfer(
-            'NodeRpcProcess.handleWebSocket',
-            socket,
-            serializableRequest,
-          )
+          await childRpc.invokeAndTransfer('NodeRpcProcess.handleWebSocket', socket, serializableRequest)
           resolve()
         } catch (error) {
           reject(error)

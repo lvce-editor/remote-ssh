@@ -1,10 +1,7 @@
 import { deepStrictEqual, strictEqual } from 'node:assert/strict'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import {
-  getSshConfigHosts,
-  parseSshConfigHosts,
-} from '../src/parts/SshConfigHosts/SshConfigHosts.ts'
+import { getSshConfigHosts, parseSshConfigHosts } from '../src/parts/SshConfigHosts/SshConfigHosts.ts'
 
 void test('parses literal hosts in config order', () => {
   deepStrictEqual(
@@ -34,12 +31,7 @@ Hostname not-a-host-entry.example.com
 })
 
 void test('handles comments, CRLF, and case-insensitive duplicates', () => {
-  deepStrictEqual(
-    parseSshConfigHosts(
-      'Host first # comment\r\nHost second\r\nHost FIRST\r\n',
-    ),
-    ['first', 'second'],
-  )
+  deepStrictEqual(parseSshConfigHosts('Host first # comment\r\nHost second\r\nHost FIRST\r\n'), ['first', 'second'])
 })
 
 void test('reads the config from the current user home directory', async () => {

@@ -1,19 +1,7 @@
 import type { Readable } from 'node:stream'
-import {
-  spawn,
-  type ChildProcess,
-  type ChildProcessByStdio,
-} from 'node:child_process'
+import { spawn, type ChildProcess, type ChildProcessByStdio } from 'node:child_process'
 import { constants } from 'node:fs'
-import {
-  access,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  unlink,
-  writeFile,
-} from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
 import { tmpdir, userInfo } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -78,11 +66,7 @@ const findExecutable = async (name: string): Promise<string> => {
   throw new Error(`Required OpenSSH executable was not found: ${name}`)
 }
 
-const runProcess = async (
-  command: string,
-  args: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<ProcessResult> => {
+const runProcess = async (command: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<ProcessResult> => {
   const child = spawn(command, args, {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -107,16 +91,10 @@ const runProcess = async (
   return promise
 }
 
-const runProcessChecked = async (
-  command: string,
-  args: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<ProcessResult> => {
+const runProcessChecked = async (command: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<ProcessResult> => {
   const result = await runProcess(command, args, env)
   if (result.exitCode !== 0) {
-    throw new Error(
-      `${command} ${args.join(' ')} exited with code ${result.exitCode}\n${result.stderr || result.stdout}`,
-    )
+    throw new Error(`${command} ${args.join(' ')} exited with code ${result.exitCode}\n${result.stderr || result.stdout}`)
   }
   return result
 }
@@ -156,33 +134,21 @@ const isPortOpen = async (port: number): Promise<boolean> => {
   return promise
 }
 
-const waitForPort = async (
-  child: ChildProcess,
-  port: number,
-  output: readonly string[],
-): Promise<void> => {
+const waitForPort = async (child: ChildProcess, port: number, output: readonly string[]): Promise<void> => {
   const start = Date.now()
   while (Date.now() - start < timeout) {
     if (await isPortOpen(port)) {
       return
     }
     if (child.exitCode !== null || child.signalCode !== null) {
-      throw new Error(
-        `SSH server exited before accepting connections\n${output.join('')}`,
-      )
+      throw new Error(`SSH server exited before accepting connections\n${output.join('')}`)
     }
     await sleep(100)
   }
-  throw new Error(
-    `Timed out waiting for SSH server on ${host}:${port}\n${output.join('')}`,
-  )
+  throw new Error(`Timed out waiting for SSH server on ${host}:${port}\n${output.join('')}`)
 }
 
-const waitForPath = async (
-  path: string,
-  child: ChildProcess,
-  output: readonly string[],
-): Promise<void> => {
+const waitForPath = async (path: string, child: ChildProcess, output: readonly string[]): Promise<void> => {
   const start = Date.now()
   while (Date.now() - start < 10_000) {
     try {
@@ -190,9 +156,7 @@ const waitForPath = async (
       return
     } catch {
       if (child.exitCode !== null || child.signalCode !== null) {
-        throw new Error(
-          `SSH agent exited before creating its socket\n${output.join('')}`,
-        )
+        throw new Error(`SSH agent exited before creating its socket\n${output.join('')}`)
       }
       await sleep(50)
     }
@@ -213,10 +177,8 @@ const stopProcess = async (child: ChildProcess | undefined): Promise<void> => {
   } catch {
     child.kill('SIGTERM')
   }
-  await Promise.race([
-    new Promise<void>((resolve) => child.once('exit', () => resolve())),
-    sleep(5000),
-  ])
+  await Promise.race([new Promise<void>((resolve) => child.once('exit', () => resolve())), sleep(5000)])
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- exitCode and signalCode change when the process exits during the await
   if (child.exitCode === null && child.signalCode === null) {
     try {
       if (child.pid === undefined) {
@@ -230,28 +192,11 @@ const stopProcess = async (child: ChildProcess | undefined): Promise<void> => {
   }
 }
 
-const generateKey = async (
-  sshKeygenPath: string,
-  path: string,
-): Promise<void> => {
-  await runProcessChecked(sshKeygenPath, [
-    '-q',
-    '-t',
-    'ed25519',
-    '-N',
-    '',
-    '-f',
-    path,
-  ])
+const generateKey = async (sshKeygenPath: string, path: string): Promise<void> => {
+  await runProcessChecked(sshKeygenPath, ['-q', '-t', 'ed25519', '-N', '', '-f', path])
 }
 
-const buildSshdConfig = ({
-  authorizedKeysPath,
-  hostKeyPath,
-  pidPath,
-  port,
-  user,
-}: SshdConfig): string => {
+const buildSshdConfig = ({ authorizedKeysPath, hostKeyPath, pidPath, port, user }: SshdConfig): string => {
   return [
     `Port ${port}`,
     `ListenAddress ${host}`,
@@ -286,14 +231,13 @@ export const createSshServer = async (): Promise<SshServer | undefined> => {
     return undefined
   }
 
-  const [sshPath, sshAddPath, sshAgentPath, sshKeygenPath, sshdPath] =
-    await Promise.all([
-      findExecutable('ssh'),
-      findExecutable('ssh-add'),
-      findExecutable('ssh-agent'),
-      findExecutable('ssh-keygen'),
-      findExecutable('sshd'),
-    ])
+  const [sshPath, sshAddPath, sshAgentPath, sshKeygenPath, sshdPath] = await Promise.all([
+    findExecutable('ssh'),
+    findExecutable('ssh-add'),
+    findExecutable('ssh-agent'),
+    findExecutable('ssh-keygen'),
+    findExecutable('sshd'),
+  ])
   const root = await mkdtemp(join(tmpdir(), 'lvce-remote-ssh-e2e-'))
   const workspacePath = join(root, 'workspace')
   const filePath = join(workspacePath, 'file.txt')
@@ -319,45 +263,15 @@ export const createSshServer = async (): Promise<SshServer | undefined> => {
     await writeFile(nestedFilePath, 'nested')
     await writeFile(searchFilePath, 'REMOTE_SEARCH_SENTINEL\n')
     await writeFile(join(workspacePath, '.gitignore'), 'ignored.txt\n')
-    await writeFile(
-      join(workspacePath, 'ignored.txt'),
-      'REMOTE_SEARCH_SENTINEL\n',
-    )
-    await runProcessChecked('git', [
-      '-C',
-      workspacePath,
-      'init',
-      '--initial-branch',
-      'main',
-    ])
-    await runProcessChecked('git', [
-      '-C',
-      workspacePath,
-      'config',
-      'user.name',
-      'Remote SSH Test',
-    ])
-    await runProcessChecked('git', [
-      '-C',
-      workspacePath,
-      'config',
-      'user.email',
-      'remote-ssh@example.com',
-    ])
+    await writeFile(join(workspacePath, 'ignored.txt'), 'REMOTE_SEARCH_SENTINEL\n')
+    await runProcessChecked('git', ['-C', workspacePath, 'init', '--initial-branch', 'main'])
+    await runProcessChecked('git', ['-C', workspacePath, 'config', 'user.name', 'Remote SSH Test'])
+    await runProcessChecked('git', ['-C', workspacePath, 'config', 'user.email', 'remote-ssh@example.com'])
     await runProcessChecked('git', ['-C', workspacePath, 'add', '.'])
-    await runProcessChecked('git', [
-      '-C',
-      workspacePath,
-      'commit',
-      '-m',
-      'Initial commit',
-    ])
+    await runProcessChecked('git', ['-C', workspacePath, 'commit', '-m', 'Initial commit'])
     await generateKey(sshKeygenPath, hostKeyPath)
     await generateKey(sshKeygenPath, clientKeyPath)
-    await writeFile(
-      authorizedKeysPath,
-      await readFile(`${clientKeyPath}.pub`, 'utf8'),
-    )
+    await writeFile(authorizedKeysPath, await readFile(`${clientKeyPath}.pub`, 'utf8'))
     port = await getAvailablePort()
     const user = userInfo().username
     await writeFile(
@@ -412,12 +326,7 @@ export const createSshServer = async (): Promise<SshServer | undefined> => {
         await stopProcess(agent)
         if (port) {
           try {
-            await runProcessChecked(sshKeygenPath, [
-              '-R',
-              `[${host}]:${port}`,
-              '-f',
-              knownHostsPath,
-            ])
+            await runProcessChecked(sshKeygenPath, ['-R', `[${host}]:${port}`, '-f', knownHostsPath])
             await unlink(`${knownHostsPath}.old`)
           } catch {
             // The provider may have exited before accepting the host key.

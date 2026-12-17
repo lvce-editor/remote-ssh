@@ -12,11 +12,7 @@ interface Setup {
 export const validateBackendUrl = (value: string): string => {
   const url = new URL(value)
   if (
-    (url.protocol !== 'https:' &&
-      !(
-        url.protocol === 'http:' &&
-        ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-      )) ||
+    (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))) ||
     url.username ||
     url.password ||
     url.search ||
@@ -44,10 +40,7 @@ const request = async <T>(
   const response = await fetch(new URL(pathname, setup.backendUrl), {
     method: 'POST',
     redirect: 'error',
-    signal: AbortSignal.any([
-      AbortSignal.timeout(15_000),
-      ...(signal ? [signal] : []),
-    ]),
+    signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]),
     headers: {
       'Content-Type': 'application/json',
       ...(setup.secret ? { Authorization: `Bearer ${setup.secret}` } : {}),
@@ -57,26 +50,13 @@ const request = async <T>(
   if (!response.ok) throw new CloudflareRequestError(response.status)
   return (await response.json()) as T
 }
-const disableSetup = async (
-  state: Setup,
-  signal?: AbortSignal,
-): Promise<void> => {
+const disableSetup = async (state: Setup, signal?: AbortSignal): Promise<void> => {
   for (let attempt = 0; ; attempt++) {
     try {
-      await request(
-        state,
-        `/cloudflare/requests/${state.id}/disable`,
-        {},
-        signal,
-      )
+      await request(state, `/cloudflare/requests/${state.id}/disable`, {}, signal)
       break
     } catch (error) {
-      if (
-        attempt >= 20 ||
-        !(error instanceof CloudflareRequestError) ||
-        error.status !== 409
-      )
-        throw error
+      if (attempt >= 20 || !(error instanceof CloudflareRequestError) || error.status !== 409) throw error
       await delay(500, undefined, { signal })
     }
   }
@@ -91,11 +71,7 @@ export const disable = async (statePath: string): Promise<void> => {
   }
   const state = JSON.parse(contents) as Setup
   validateBackendUrl(state.backendUrl)
-  if (
-    !/^[a-f0-9]{32}$/.test(state.id) ||
-    !/^[A-Za-z0-9_-]{43}$/.test(state.secret)
-  )
-    throw new Error('Invalid saved Cloudflare setup')
+  if (!/^[a-f0-9]{32}$/.test(state.id) || !/^[A-Za-z0-9_-]{43}$/.test(state.secret)) throw new Error('Invalid saved Cloudflare setup')
   await disableSetup(state)
   await rm(statePath, { force: true })
   try {
@@ -131,14 +107,8 @@ export const enable = async (options: {
   readonly output: (message: string) => void
 }): Promise<Tunnel> => {
   const backendUrl = validateBackendUrl(options.backendUrl)
-  if (
-    !Number.isSafeInteger(options.port) ||
-    options.port < 1 ||
-    options.port > 65535
-  )
-    throw new Error(
-      'Cloudflare tunnel requires a fixed gateway port between 1 and 65535',
-    )
+  if (!Number.isSafeInteger(options.port) || options.port < 1 || options.port > 65535)
+    throw new Error('Cloudflare tunnel requires a fixed gateway port between 1 and 65535')
   const directory = path.dirname(options.statePath)
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const lock = `${options.statePath}.lock`
@@ -186,15 +156,9 @@ export const enable = async (options: {
         },
         options.signal,
       )
-      if (!/^[a-f0-9]{32}$/.test(setup.id) || !/^[A-F0-9]{8}$/.test(setup.code))
-        throw new Error('Invalid Cloudflare enrollment response')
+      if (!/^[a-f0-9]{32}$/.test(setup.id) || !/^[A-F0-9]{8}$/.test(setup.code)) throw new Error('Invalid Cloudflare enrollment response')
       const verification = new URL(setup.verificationUrl)
-      if (
-        verification.origin !== backendUrl ||
-        verification.pathname !== `/cloudflare/setup/${setup.id}` ||
-        verification.search ||
-        verification.hash
-      )
+      if (verification.origin !== backendUrl || verification.pathname !== `/cloudflare/setup/${setup.id}` || verification.search || verification.hash)
         throw new Error('Invalid Cloudflare approval URL')
       const state = { backendUrl, id: setup.id, secret: credential }
       await writeFile(`${options.statePath}.tmp`, JSON.stringify(state), {
@@ -210,17 +174,9 @@ export const enable = async (options: {
     let state: Setup
     try {
       state = JSON.parse(await readFile(options.statePath, 'utf8')) as Setup
-      if (
-        validateBackendUrl(state.backendUrl) !== backendUrl ||
-        !/^[a-f0-9]{32}$/.test(state.id) ||
-        !/^[A-Za-z0-9_-]{43}$/.test(state.secret)
-      )
-        throw new Error(
-          'Invalid saved Cloudflare setup or changed backend; disable the previous tunnel first',
-        )
-      options.output(
-        'Reconnecting the saved tunnel. To enroll another machine, disable this tunnel first.\n',
-      )
+      if (validateBackendUrl(state.backendUrl) !== backendUrl || !/^[a-f0-9]{32}$/.test(state.id) || !/^[A-Za-z0-9_-]{43}$/.test(state.secret))
+        throw new Error('Invalid saved Cloudflare setup or changed backend; disable the previous tunnel first')
+      options.output('Reconnecting the saved tunnel. To enroll another machine, disable this tunnel first.\n')
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       state = await enroll()
@@ -238,25 +194,13 @@ export const enable = async (options: {
     while (Date.now() < deadline) {
       options.signal.throwIfAborted()
       try {
-        tunnel = await request(
-          state,
-          `/cloudflare/requests/${state.id}/poll`,
-          {},
-          options.signal,
-        )
+        tunnel = await request(state, `/cloudflare/requests/${state.id}/poll`, {}, options.signal)
       } catch (error) {
-        if (
-          !(error instanceof CloudflareRequestError) ||
-          error.status !== 410 ||
-          recovered
-        )
-          throw error
+        if (!(error instanceof CloudflareRequestError) || error.status !== 410 || recovered) throw error
         // Confirm provider cleanup before replacing the only saved management credential.
         await disableSetup(state, options.signal)
         options.signal.throwIfAborted()
-        options.output(
-          'The saved approval expired or its tunnel was disabled. Starting a new approval.\n',
-        )
+        options.output('The saved approval expired or its tunnel was disabled. Starting a new approval.\n')
         state = await enroll()
         recovered = true
         deadline = Date.now() + 600_000
@@ -273,30 +217,17 @@ export const enable = async (options: {
       typeof tunnel.tunnelToken !== 'string' ||
       !/^[A-Za-z0-9_+/=-]+$/.test(tunnel.tunnelToken)
     )
-      throw new Error(
-        'Cloudflare approval expired or returned invalid tunnel settings',
-      )
+      throw new Error('Cloudflare approval expired or returned invalid tunnel settings')
     const browserKey = randomBytes(32).toString('hex')
-    await request(
-      state,
-      `/cloudflare/requests/${state.id}/browser-access/register`,
-      { key: browserKey },
-      options.signal,
-    )
+    await request(state, `/cloudflare/requests/${state.id}/browser-access/register`, { key: browserKey }, options.signal)
     const accountAccess = {
       key: browserKey,
       check: async (): Promise<boolean> => {
         try {
-          await request(
-            state,
-            `/cloudflare/requests/${state.id}/browser-access/check`,
-            { key: browserKey },
-            options.signal,
-          )
+          await request(state, `/cloudflare/requests/${state.id}/browser-access/check`, { key: browserKey }, options.signal)
           return true
         } catch (error) {
-          if (error instanceof CloudflareRequestError && error.status === 403)
-            return false
+          if (error instanceof CloudflareRequestError && error.status === 403) return false
           throw error
         }
       },
@@ -305,21 +236,13 @@ export const enable = async (options: {
     await rm(tokenPath, { force: true })
     await writeFile(tokenPath, tunnel.tunnelToken, { mode: 0o600, flag: 'wx' })
     options.signal.throwIfAborted()
-    child = spawn(
-      options.cloudflaredPath,
-      ['tunnel', '--no-autoupdate', 'run', '--token-file', tokenPath],
-      { stdio: 'ignore' },
-    )
+    child = spawn(options.cloudflaredPath, ['tunnel', '--no-autoupdate', 'run', '--token-file', tokenPath], { stdio: 'ignore' })
     child.once('exit', () => closed.resolve())
     child.once('error', () => closed.resolve())
     await new Promise<void>((resolve, reject) => {
       child!.once('spawn', resolve)
       child!.once('error', () =>
-        reject(
-          new Error(
-            'Could not start cloudflared. Install it on the remote machine or set --cloudflared-path=/absolute/path.',
-          ),
-        ),
+        reject(new Error('Could not start cloudflared. Install it on the remote machine or set --cloudflared-path=/absolute/path.')),
       )
     })
     return {

@@ -1,10 +1,4 @@
-import {
-  activate,
-  createNodeRpc,
-  registerCommand,
-  registerDiagnosticProvider,
-  showNotification,
-} from '@lvce-editor/api'
+import { activate, createNodeRpc, registerCommand, registerDiagnosticProvider, showNotification } from '@lvce-editor/api'
 
 await activate()
 let rpc

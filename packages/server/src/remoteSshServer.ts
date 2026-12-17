@@ -1,16 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { closeSync, openSync, readFileSync } from 'node:fs'
-import {
-  chmod,
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer, createConnection, type Socket } from 'node:net'
 import { homedir } from 'node:os'
 import path from 'node:path'
@@ -27,48 +18,26 @@ declare const __LVCE_REMOTE_SSH_SERVER_VERSION__: string
 declare const __LVCE_REMOTE_SSH_EDITOR_VERSION__: string
 
 const protocolVersion = 1
-const bundledServerVersion =
-  typeof __LVCE_REMOTE_SSH_SERVER_VERSION__ === 'string'
-    ? __LVCE_REMOTE_SSH_SERVER_VERSION__
-    : 'dev'
-const bundledEditorVersion =
-  typeof __LVCE_REMOTE_SSH_EDITOR_VERSION__ === 'string'
-    ? __LVCE_REMOTE_SSH_EDITOR_VERSION__
-    : 'dev'
-const readInstalledMetadata = (
-  relativePath: string,
-): { serverVersion?: string; version?: string } | undefined => {
+const bundledServerVersion = typeof __LVCE_REMOTE_SSH_SERVER_VERSION__ === 'string' ? __LVCE_REMOTE_SSH_SERVER_VERSION__ : 'dev'
+const bundledEditorVersion = typeof __LVCE_REMOTE_SSH_EDITOR_VERSION__ === 'string' ? __LVCE_REMOTE_SSH_EDITOR_VERSION__ : 'dev'
+const readInstalledMetadata = (relativePath: string): { serverVersion?: string; version?: string } | undefined => {
   try {
-    return JSON.parse(
-      readFileSync(
-        path.join(path.dirname(process.argv[1]), relativePath),
-        'utf8',
-      ),
-    )
+    return JSON.parse(readFileSync(path.join(path.dirname(process.argv[1]), relativePath), 'utf8'))
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
   }
 }
-const serverVersion =
-  readInstalledMetadata('remote-ssh-installation.json')?.serverVersion ||
-  bundledServerVersion
-const editorVersion =
-  readInstalledMetadata(
-    'lvce-server/node_modules/@lvce-editor/server/package.json',
-  )?.version || bundledEditorVersion
-const idleTimeout = Number.parseInt(
-  process.env.LVCE_REMOTE_SSH_IDLE_TIMEOUT || String(3 * 60 * 60 * 1000),
-)
-const root =
-  process.env.LVCE_REMOTE_SSH_ROOT || path.join(homedir(), '.lvce-server')
+const serverVersion = readInstalledMetadata('remote-ssh-installation.json')?.serverVersion || bundledServerVersion
+const editorVersion = readInstalledMetadata('lvce-server/node_modules/@lvce-editor/server/package.json')?.version || bundledEditorVersion
+const idleTimeout = Number.parseInt(process.env.LVCE_REMOTE_SSH_IDLE_TIMEOUT || String(3 * 60 * 60 * 1000))
+const root = process.env.LVCE_REMOTE_SSH_ROOT || path.join(homedir(), '.lvce-server')
 const runDirectory = path.join(root, 'run')
 const socketPath = path.join(runDirectory, `server-${serverVersion}.sock`)
 const statePath = path.join(runDirectory, `server-${serverVersion}.json`)
 const lockPath = path.join(runDirectory, `server-${serverVersion}.lock`)
 const logPath = path.join(runDirectory, `server-${serverVersion}.log`)
-const clientVersion =
-  process.env.LVCE_REMOTE_SSH_CLIENT_VERSION || serverVersion
+const clientVersion = process.env.LVCE_REMOTE_SSH_CLIENT_VERSION || serverVersion
 
 interface ServerState {
   readonly backendPid: number
@@ -85,10 +54,7 @@ const writeJson = (socket: Socket, value: unknown): void => {
   socket.write(`${JSON.stringify(value)}\n`)
 }
 
-const createLineReader = (
-  socket: Socket,
-  onLine: (line: string) => void,
-): (() => void) => {
+const createLineReader = (socket: Socket, onLine: (line: string) => void): (() => void) => {
   let buffer = ''
   const onData = (chunk: Buffer): void => {
     buffer += chunk.toString('utf8')
@@ -129,15 +95,11 @@ const connectSocket = (state: ServerState): Promise<Socket> => {
 
 const authenticate = async (state: ServerState): Promise<Socket> => {
   const socket = await connectSocket(state)
-  socket.write(
-    `${JSON.stringify({ clientVersion, token: state.token, type: 'authenticate' })}\n`,
-  )
+  socket.write(`${JSON.stringify({ clientVersion, token: state.token, type: 'authenticate' })}\n`)
   return socket
 }
 
-const isCurrentState = (
-  state: ServerState | undefined,
-): state is ServerState => {
+const isCurrentState = (state: ServerState | undefined): state is ServerState => {
   return Boolean(
     state &&
     Number.isSafeInteger(state.backendPid) &&
@@ -179,9 +141,7 @@ const getAvailablePort = async (): Promise<number> => {
     throw new Error('Failed to allocate the remote workspace backend port')
   }
   const { port } = address
-  await new Promise<void>((resolve, reject) =>
-    server.close((error) => (error ? reject(error) : resolve())),
-  )
+  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
   return port
 }
 
@@ -211,40 +171,19 @@ const getBackendScript = (): string => {
   if (process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT) {
     return process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT
   }
-  return path.join(
-    path.dirname(process.argv[1]),
-    'lvce-server',
-    'node_modules',
-    '@lvce-editor',
-    'server',
-    'src',
-    'server.js',
-  )
+  return path.join(path.dirname(process.argv[1]), 'lvce-server', 'node_modules', '@lvce-editor', 'server', 'src', 'server.js')
 }
 
 const getBuiltinExtensionsPath = async (): Promise<string | undefined> => {
   if (process.env.LVCE_REMOTE_SSH_BUILTIN_EXTENSIONS_PATH) {
     return process.env.LVCE_REMOTE_SSH_BUILTIN_EXTENSIONS_PATH
   }
-  const bundledExtensionsPath = path.join(
-    path.dirname(process.argv[1]),
-    'lvce-server',
-    'extensions',
-  )
-  const bundledExtensionsStat = await stat(bundledExtensionsPath).catch(
-    () => undefined,
-  )
+  const bundledExtensionsPath = path.join(path.dirname(process.argv[1]), 'lvce-server', 'extensions')
+  const bundledExtensionsStat = await stat(bundledExtensionsPath).catch(() => undefined)
   if (bundledExtensionsStat?.isDirectory()) {
     return bundledExtensionsPath
   }
-  const staticRoot = path.join(
-    path.dirname(process.argv[1]),
-    'lvce-server',
-    'node_modules',
-    '@lvce-editor',
-    'static-server',
-    'static',
-  )
+  const staticRoot = path.join(path.dirname(process.argv[1]), 'lvce-server', 'node_modules', '@lvce-editor', 'static-server', 'static')
   try {
     const entries = await readdir(staticRoot, { withFileTypes: true })
     for (const entry of entries) {
@@ -279,13 +218,7 @@ const startWorkspaceBackend = async (
   signal.throwIfAborted()
   const child = spawn(
     process.execPath,
-    [
-      getBackendScript(),
-      '--as-remote-ssh-server',
-      `--port=${port}`,
-      `--connection-token=${token}`,
-      `--idle-timeout=${idleTimeout}`,
-    ],
+    [getBackendScript(), '--as-remote-ssh-server', `--port=${port}`, `--connection-token=${token}`, `--idle-timeout=${idleTimeout}`],
     {
       detached: true,
       env: {
@@ -315,9 +248,7 @@ const startWorkspaceBackend = async (
       if (child.exitCode !== null || child.signalCode !== null) break
       await delay(25, undefined, { signal })
     }
-    throw new Error(
-      `LVCE remote workspace backend did not start; see ${logPath}`,
-    )
+    throw new Error(`LVCE remote workspace backend did not start; see ${logPath}`)
   } catch (error) {
     stop()
     throw error
@@ -326,9 +257,7 @@ const startWorkspaceBackend = async (
   }
 }
 
-const acquireLock = async (
-  signal: AbortSignal,
-): Promise<() => Promise<void>> => {
+const acquireLock = async (signal: AbortSignal): Promise<() => Promise<void>> => {
   await mkdir(runDirectory, { recursive: true, mode: 0o700 })
   while (true) {
     signal.throwIfAborted()
@@ -349,9 +278,7 @@ const acquireLock = async (
   }
 }
 
-const ensureServer = async (
-  signal: AbortSignal = new AbortController().signal,
-): Promise<ServerState> => {
+const ensureServer = async (signal: AbortSignal = new AbortController().signal): Promise<ServerState> => {
   signal.throwIfAborted()
   const release = await acquireLock(signal)
   try {
@@ -368,15 +295,11 @@ const ensureServer = async (
     }
     signal.throwIfAborted()
     const log = openSync(logPath, 'a', 0o600)
-    const child = spawn(
-      process.execPath,
-      [process.argv[1], 'daemon', '--startup-owner'],
-      {
-        detached: true,
-        env: process.env,
-        stdio: ['ignore', log, log, 'ipc'],
-      },
-    )
+    const child = spawn(process.execPath, [process.argv[1], 'daemon', '--startup-owner'], {
+      detached: true,
+      env: process.env,
+      stdio: ['ignore', log, log, 'ipc'],
+    })
     child.unref()
     closeSync(log)
     const startupSettled = new Promise<void>((resolve) => {
@@ -477,19 +400,10 @@ const runDaemon = async (): Promise<void> => {
     await chmod(runDirectory, 0o700)
     await rm(socketPath, { force: true })
     const token = randomBytes(32).toString('hex')
-    const cliBinDirectory = await RemoteCli.prepare(
-      root,
-      process.execPath,
-      process.argv[1],
-      serverVersion,
-    )
+    const cliBinDirectory = await RemoteCli.prepare(root, process.execPath, process.argv[1], serverVersion)
     const log = openSync(logPath, 'a', 0o600)
     try {
-      backend = await startWorkspaceBackend(
-        log,
-        cliBinDirectory,
-        controller.signal,
-      )
+      backend = await startWorkspaceBackend(log, cliBinDirectory, controller.signal)
     } catch (error) {
       closeSync(log)
       throw error
@@ -498,9 +412,7 @@ const runDaemon = async (): Promise<void> => {
     const cliClients = new Set<Socket>()
     try {
       cliServer = await RemoteCli.listen(root, serverVersion, (request) => {
-        const client = [...cliClients].findLast(
-          (socket) => socket.writable && !socket.destroyed,
-        )
+        const client = [...cliClients].findLast((socket) => socket.writable && !socket.destroyed)
         if (!client) {
           return false
         }
@@ -533,11 +445,7 @@ const runDaemon = async (): Promise<void> => {
               readonly token?: string
               readonly type?: string
             }
-            if (
-              value.type !== 'authenticate' ||
-              value.token !== token ||
-              typeof value.clientVersion !== 'string'
-            ) {
+            if (value.type !== 'authenticate' || value.token !== token || typeof value.clientVersion !== 'string') {
               socket.destroy(new Error('Authentication failed'))
               return
             }
@@ -621,13 +529,9 @@ const runDaemon = async (): Promise<void> => {
         socket.destroy()
       }
     }
-    const closed = new Promise<void>((resolve) =>
-      managementServer.once('close', () => resolve()),
-    )
+    const closed = new Promise<void>((resolve) => managementServer.once('close', () => resolve()))
     backend.child.once('exit', (code, signal) => {
-      process.stderr.write(
-        `LVCE remote workspace backend exited (code ${code}, signal ${signal}); disconnecting clients so they can reconnect.\n`,
-      )
+      process.stderr.write(`LVCE remote workspace backend exited (code ${code}, signal ${signal}); disconnecting clients so they can reconnect.\n`)
       shutdown()
     })
     process.once('SIGTERM', shutdown)
@@ -642,8 +546,7 @@ const runDaemon = async (): Promise<void> => {
     if (backend) stopWorkspaceBackend(backend.pid)
     if (process.connected) process.disconnect?.()
     for (const socket of sockets) socket.destroy()
-    if (server?.listening)
-      await new Promise<void>((resolve) => server!.close(() => resolve()))
+    if (server?.listening) await new Promise<void>((resolve) => server!.close(() => resolve()))
     const current = await readState()
     if (current?.pid === process.pid) await rm(statePath, { force: true })
     await rm(`${statePath}.${process.pid}.tmp`, { force: true })
@@ -664,24 +567,16 @@ const getOption = (name: string): string => {
   return value
 }
 
-const runRemoteWebServer = async (
-  tunnel?: CloudflareTunnel.Tunnel,
-): Promise<void> => {
+const runRemoteWebServer = async (tunnel?: CloudflareTunnel.Tunnel): Promise<void> => {
   const allowedOrigin = tunnel
-    ? process.argv
-        .find((argument) => argument.startsWith('--allowed-origin='))
-        ?.slice('--allowed-origin='.length) || 'https://lvce-editor.github.io'
+    ? process.argv.find((argument) => argument.startsWith('--allowed-origin='))?.slice('--allowed-origin='.length) || 'https://lvce-editor.github.io'
     : getOption('--allowed-origin')
   const publicUrl = tunnel?.publicUrl || getOption('--public-url')
   const workspacePath = getOption('--workspace')
   if (!path.isAbsolute(workspacePath)) {
     throw new TypeError('--workspace must be an absolute path')
   }
-  const port = Number(
-    process.argv
-      .find((argument) => argument.startsWith('--port='))
-      ?.slice('--port='.length) || '3774',
-  )
+  const port = Number(process.argv.find((argument) => argument.startsWith('--port='))?.slice('--port='.length) || '3774')
   if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) {
     throw new RangeError('--port must be between 0 and 65535')
   }
@@ -691,12 +586,7 @@ const runRemoteWebServer = async (
   let closeControl: (() => Promise<void>) | undefined
   try {
     const gateway = await createRemoteWebGateway({
-      openContainer: (workspace, signal) =>
-        RemoteContainer.openContainer(
-          RemoteContainer.getInstallationDirectory(),
-          workspace,
-          signal,
-        ),
+      openContainer: (workspace, signal) => RemoteContainer.openContainer(RemoteContainer.getInstallationDirectory(), workspace, signal),
       accountAccess: tunnel?.accountAccess,
       allowedOrigin,
       backendPort: state.backendPort,
@@ -720,8 +610,7 @@ const runRemoteWebServer = async (
         localUrl: `http://127.0.0.1:${gateway.localPort}`,
         ...(tunnel?.accountAccess
           ? {
-              message:
-                'Sign in to the owning LVCE account and use Remote Server: Connect from LVCE Account',
+              message: 'Sign in to the owning LVCE account and use Remote Server: Connect from LVCE Account',
               publicUrl,
             }
           : {}),
@@ -751,31 +640,17 @@ const runRemoteWebServer = async (
 
 const main = async (): Promise<void> => {
   const mode = process.argv[2]
-  if (
-    mode === '--enable-cloudflare-tunnel' ||
-    (mode === 'serve-web' &&
-      process.argv.includes('--enable-cloudflare-tunnel'))
-  ) {
-    if (process.argv.includes('--disable-cloudflare-tunnel'))
-      throw new Error('Choose either enable or disable Cloudflare tunnel')
-    const port = Number(
-      process.argv
-        .find((argument) => argument.startsWith('--port='))
-        ?.slice('--port='.length) || '3774',
-    )
+  if (mode === '--enable-cloudflare-tunnel' || (mode === 'serve-web' && process.argv.includes('--enable-cloudflare-tunnel'))) {
+    if (process.argv.includes('--disable-cloudflare-tunnel')) throw new Error('Choose either enable or disable Cloudflare tunnel')
+    const port = Number(process.argv.find((argument) => argument.startsWith('--port='))?.slice('--port='.length) || '3774')
     const controller = new AbortController()
     const cancel = (): void => controller.abort()
     process.once('SIGINT', cancel)
     process.once('SIGTERM', cancel)
     const tunnel = await CloudflareTunnel.enable({
-      backendUrl:
-        process.argv
-          .find((argument) => argument.startsWith('--backend-url='))
-          ?.slice('--backend-url='.length) || 'https://lvce-editor.dev',
+      backendUrl: process.argv.find((argument) => argument.startsWith('--backend-url='))?.slice('--backend-url='.length) || 'https://lvce-editor.dev',
       cloudflaredPath:
-        process.argv
-          .find((argument) => argument.startsWith('--cloudflared-path='))
-          ?.slice('--cloudflared-path='.length) ||
+        process.argv.find((argument) => argument.startsWith('--cloudflared-path='))?.slice('--cloudflared-path='.length) ||
         (await getCloudflared(root, controller.signal)),
       port,
       statePath: path.join(runDirectory, `cloudflare-${port}.json`),
@@ -788,33 +663,20 @@ const main = async (): Promise<void> => {
       process.off('SIGINT', cancel)
       process.off('SIGTERM', cancel)
       await tunnel.close()
-      if (!tunnel.persistent)
-        await CloudflareTunnel.disable(
-          path.join(runDirectory, `cloudflare-${port}.json`),
-        )
+      if (!tunnel.persistent) await CloudflareTunnel.disable(path.join(runDirectory, `cloudflare-${port}.json`))
     }
     return
   }
   if (mode === '--disable-cloudflare-tunnel') {
-    const port = Number(
-      process.argv
-        .find((argument) => argument.startsWith('--port='))
-        ?.slice('--port='.length) || '3774',
-    )
-    if (!Number.isInteger(port) || port < 1 || port > 65535)
-      throw new Error('Invalid web gateway port')
+    const port = Number(process.argv.find((argument) => argument.startsWith('--port='))?.slice('--port='.length) || '3774')
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid web gateway port')
     // Stop local access first, even if Cloudflare is temporarily unreachable.
     try {
-      await RemoteWebControl.request(
-        path.join(runDirectory, `web-${port}.sock`),
-        'cloudflare-stop',
-      )
+      await RemoteWebControl.request(path.join(runDirectory, `web-${port}.sock`), 'cloudflare-stop')
     } catch {
       /* The gateway may already be stopped. */
     }
-    await CloudflareTunnel.disable(
-      path.join(runDirectory, `cloudflare-${port}.json`),
-    )
+    await CloudflareTunnel.disable(path.join(runDirectory, `cloudflare-${port}.json`))
     process.stdout.write('Cloudflare tunnel disabled.\n')
     return
   }
@@ -830,28 +692,16 @@ const main = async (): Promise<void> => {
       return
     case 'pair-web':
     case 'revoke-web': {
-      const port = Number(
-        process.argv
-          .find((argument) => argument.startsWith('--port='))
-          ?.slice('--port='.length) || '3774',
-      )
-      if (!Number.isInteger(port) || port < 1 || port > 65535)
-        throw new Error('Invalid web gateway port')
-      process.stdout.write(
-        await RemoteWebControl.request(
-          path.join(runDirectory, `web-${port}.sock`),
-          mode === 'pair-web' ? 'pair' : 'revoke',
-        ),
-      )
+      const port = Number(process.argv.find((argument) => argument.startsWith('--port='))?.slice('--port='.length) || '3774')
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid web gateway port')
+      process.stdout.write(await RemoteWebControl.request(path.join(runDirectory, `web-${port}.sock`), mode === 'pair-web' ? 'pair' : 'revoke'))
       return
     }
     case 'serve-web':
       await runRemoteWebServer()
       return
     case 'version':
-      process.stdout.write(
-        `${JSON.stringify({ protocolVersion, version: serverVersion })}\n`,
-      )
+      process.stdout.write(`${JSON.stringify({ protocolVersion, version: serverVersion })}\n`)
       return
     default:
       throw new Error(`Unknown remote SSH server mode: ${mode || '<missing>'}`)
@@ -859,8 +709,6 @@ const main = async (): Promise<void> => {
 }
 
 void main().catch((error) => {
-  process.stderr.write(
-    `${error instanceof Error ? error.stack : String(error)}\n`,
-  )
+  process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`)
   process.exitCode = 1
 })

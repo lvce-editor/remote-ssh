@@ -3,10 +3,7 @@ import * as Connection from '../RemoteServerConnection/RemoteServerConnection.ts
 
 interface Probe {
   readonly close: () => void
-  readonly invoke: (
-    method: string,
-    ...params: readonly unknown[]
-  ) => Promise<unknown>
+  readonly invoke: (method: string, ...params: readonly unknown[]) => Promise<unknown>
 }
 
 export interface Dependencies {
@@ -59,41 +56,22 @@ interface BenchmarkReport {
 
 export const summarize = (samples: readonly number[]): LatencySummary => {
   const sorted = samples.toSorted((a, b) => a - b)
-  const percentile = (p: number): number | null =>
-    sorted.length > 0
-      ? sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)]
-      : null
+  const percentile = (p: number): number | null => (sorted.length > 0 ? sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] : null)
   return {
     count: samples.length,
     max: sorted.at(-1) ?? null,
-    mean:
-      samples.length > 0
-        ? samples.reduce((a, b) => a + b, 0) / samples.length
-        : null,
+    mean: samples.length > 0 ? samples.reduce((a, b) => a + b, 0) / samples.length : null,
     meanSuccessiveDifference:
-      samples.length > 1
-        ? samples
-            .slice(1)
-            .reduce(
-              (sum, value, index) => sum + Math.abs(value - samples[index]),
-              0,
-            ) /
-          (samples.length - 1)
-        : null,
+      samples.length > 1 ? samples.slice(1).reduce((sum, value, index) => sum + Math.abs(value - samples[index]), 0) / (samples.length - 1) : null,
     median: percentile(0.5),
     min: sorted[0] ?? null,
     p95: percentile(0.95),
   }
 }
 
-export const measure = async (
-  workspaceUri: string,
-  dependencies: Dependencies = defaults,
-  durationMs = 5000,
-): Promise<BenchmarkReport> => {
+export const measure = async (workspaceUri: string, dependencies: Dependencies = defaults, durationMs = 5000): Promise<BenchmarkReport> => {
   const workspace = new URL(workspaceUri)
-  if (workspace.protocol !== 'remote-server:')
-    throw new Error('Open a Remote Server workspace before benchmarking')
+  if (workspace.protocol !== 'remote-server:') throw new Error('Open a Remote Server workspace before benchmarking')
   const path = new URL('file:///')
   path.pathname = decodeURIComponent(workspace.pathname)
   const controller = new AbortController()
@@ -158,23 +136,18 @@ export const reportProvider = {
   id: 'remote-benchmark',
   isReadonly: (): boolean => true,
   readFile: (uri: string): string => {
-    if (uri !== state.report?.uri)
-      throw new Error('Benchmark report is no longer available')
+    if (uri !== state.report?.uri) throw new Error('Benchmark report is no longer available')
     return state.report.content
   },
   stat: (uri: string): number => {
-    if (uri !== state.report?.uri)
-      throw new Error('Benchmark report is no longer available')
+    if (uri !== state.report?.uri) throw new Error('Benchmark report is no longer available')
     return 1
   },
 }
 
 export const run = async (): Promise<void> => {
   if (state.running) {
-    await showNotification(
-      'info',
-      'A remote connection benchmark is already running',
-    )
+    await showNotification('info', 'A remote connection benchmark is already running')
     return
   }
   state.running = true
@@ -182,19 +155,12 @@ export const run = async (): Promise<void> => {
     const workspace = await getWorkspaceUri()
     Connection.assertWorkspace(workspace)
     const generation = Connection.getGeneration()
-    await showNotification(
-      'info',
-      'Measuring remote connection for about five seconds…',
-    )
+    await showNotification('info', 'Measuring remote connection for about five seconds…')
     const result = await measure(workspace)
     if (generation !== Connection.getGeneration()) return
     const uri = `remote-benchmark://connection/${crypto.randomUUID()}.json`
     const { notes, samplesMs, ...summary } = result
-    const ordered = Object.fromEntries([
-      ...Object.entries(summary),
-      ['notes', notes],
-      ['samplesMs', samplesMs],
-    ])
+    const ordered = Object.fromEntries([...Object.entries(summary), ['notes', notes], ['samplesMs', samplesMs]])
     state.report = { content: JSON.stringify(ordered, null, 2) + '\n', uri }
     await openUri(uri)
   } finally {

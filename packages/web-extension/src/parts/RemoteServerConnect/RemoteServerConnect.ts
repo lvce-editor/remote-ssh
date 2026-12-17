@@ -1,9 +1,4 @@
-import {
-  executeCommand,
-  showQuickInput,
-  showQuickPick,
-  showNotification,
-} from '@lvce-editor/api'
+import { executeCommand, showQuickInput, showQuickPick, showNotification } from '@lvce-editor/api'
 import * as ContainerWorkspace from '../ContainerWorkspace/ContainerWorkspace.ts'
 import * as RemoteServerConnection from '../RemoteServerConnection/RemoteServerConnection.ts'
 import * as Session from '../RemoteServerSession/RemoteServerSession.ts'
@@ -19,15 +14,8 @@ export interface PairingResult {
   readonly workspacePath: string
 }
 
-const hasValidSessionExpiry = (
-  value: string | null | undefined,
-  account: boolean,
-): boolean =>
-  account
-    ? value === null
-    : typeof value === 'string' &&
-      Number.isFinite(Date.parse(value)) &&
-      Date.parse(value) > Date.now()
+const hasValidSessionExpiry = (value: string | null | undefined, account: boolean): boolean =>
+  account ? value === null : typeof value === 'string' && Number.isFinite(Date.parse(value)) && Date.parse(value) > Date.now()
 
 export type ShowQuickInput = typeof showQuickInput
 export type SetWorkspaceUri = (
@@ -45,46 +33,25 @@ const isLoopback = (url: URL): boolean => {
   return ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
 }
 
-const setWorkspaceUri: SetWorkspaceUri = async (
-  uri,
-  pathSeparator,
-  connection,
-) => {
-  const opened = await executeCommand(
-    'Workspace.setUri',
-    uri,
-    pathSeparator,
-    connection,
-  )
+const setWorkspaceUri: SetWorkspaceUri = async (uri, pathSeparator, connection) => {
+  const opened = await executeCommand('Workspace.setUri', uri, pathSeparator, connection)
   if (opened === false) throw new Error('Remote workspace switch was cancelled')
 }
 
-const getPairingRequest = (
-  value: string,
-): { readonly endpoint: URL; readonly token: string } => {
+const getPairingRequest = (value: string): { readonly endpoint: URL; readonly token: string } => {
   const endpoint = new URL(value)
   const token = new URLSearchParams(endpoint.hash.slice(1)).get('token') || ''
   endpoint.hash = ''
   const loopback = endpoint.protocol === 'http:' && isLoopback(endpoint)
-  if (
-    !token ||
-    (!loopback && endpoint.protocol !== 'https:') ||
-    endpoint.username ||
-    endpoint.password
-  ) {
-    throw new TypeError(
-      'Pairing URL must use HTTPS and contain a token in its fragment',
-    )
+  if (!token || (!loopback && endpoint.protocol !== 'https:') || endpoint.username || endpoint.password) {
+    throw new TypeError('Pairing URL must use HTTPS and contain a token in its fragment')
   }
   endpoint.pathname = '/auth/pair'
   endpoint.search = ''
   return { endpoint, token }
 }
 
-export const pair = async (
-  value: string,
-  account = false,
-): Promise<PairingResult> => {
+export const pair = async (value: string, account = false): Promise<PairingResult> => {
   const { endpoint, token } = getPairingRequest(value)
   if (account) endpoint.pathname = '/auth/account'
   let response: Response
@@ -107,38 +74,25 @@ export const pair = async (
       hint = account
         ? 'Account authorization expired or was revoked. Connect from your LVCE account again.'
         : 'Generate a new pairing URL on the remote server.'
-    else if (response.status === 426)
-      hint = 'Update the remote server and browser connector.'
-    throw new Error(
-      `Remote server pairing failed (${response.status}). ${hint}`,
-    )
+    else if (response.status === 426) hint = 'Update the remote server and browser connector.'
+    throw new Error(`Remote server pairing failed (${response.status}). ${hint}`)
   }
   const result = (await response.json()) as Partial<PairingResult>
   if (
     result.protocolVersion !== 1 ||
     !Array.isArray(result.capabilities) ||
-    [
-      'file-system-process',
-      'file-watcher-explorer',
-      'terminal-process',
-      'search-process',
-      'shared-process',
-      'extension-node-process',
-    ].some((capability) => !result.capabilities?.includes(capability))
-  ) {
-    throw new TypeError(
-      'Remote server protocol or capabilities are incompatible. Update the remote server and browser connector.',
+    ['file-system-process', 'file-watcher-explorer', 'terminal-process', 'search-process', 'shared-process', 'extension-node-process'].some(
+      (capability) => !result.capabilities?.includes(capability),
     )
+  ) {
+    throw new TypeError('Remote server protocol or capabilities are incompatible. Update the remote server and browser connector.')
   }
   const webSocketEndpoint = new URL(result.websocketUrl || 'about:blank')
-  const isAllowedWebSocket =
-    webSocketEndpoint.protocol === 'wss:' ||
-    (webSocketEndpoint.protocol === 'ws:' && isLoopback(webSocketEndpoint))
+  const isAllowedWebSocket = webSocketEndpoint.protocol === 'wss:' || (webSocketEndpoint.protocol === 'ws:' && isLoopback(webSocketEndpoint))
   if (
     !isAllowedWebSocket ||
     webSocketEndpoint.host !== endpoint.host ||
-    webSocketEndpoint.protocol !==
-      (endpoint.protocol === 'https:' ? 'wss:' : 'ws:') ||
+    webSocketEndpoint.protocol !== (endpoint.protocol === 'https:' ? 'wss:' : 'ws:') ||
     webSocketEndpoint.username !== '' ||
     webSocketEndpoint.password !== '' ||
     result.authentication !== 'websocket-ticket' ||
@@ -156,21 +110,14 @@ export const pair = async (
   return result as PairingResult
 }
 
-const toWorkspaceUri = (
-  websocketUrl: string,
-  workspacePath: string,
-): string => {
+const toWorkspaceUri = (websocketUrl: string, workspacePath: string): string => {
   const endpoint = new URL(websocketUrl)
   const url = new URL(`remote-server://${endpoint.host}`)
   url.pathname = workspacePath
   return url.href
 }
 
-const getConnectionOptions = (
-  result: PairingResult,
-  workspaceUri: string,
-  account = false,
-): RemoteServerConnection.ConnectionOptions => ({
+const getConnectionOptions = (result: PairingResult, workspaceUri: string, account = false): RemoteServerConnection.ConnectionOptions => ({
   ...(account && { account: true, accountId: result.accountId }),
   ...(result.sessionExpiresAt && {
     expiresAt: Date.parse(result.sessionExpiresAt),
@@ -202,19 +149,13 @@ export const connectWithPairingUrl = async (
   setUri: SetWorkspaceUri = setWorkspaceUri,
   pairServer: (value: string) => Promise<PairingResult> = pair,
   account = false,
-  getRemoteCliUrl: () => Promise<string> = () =>
-    RemoteServerConnection.getWebSocketUrl('shared-process'),
+  getRemoteCliUrl: () => Promise<string> = () => RemoteServerConnection.getWebSocketUrl('shared-process'),
 ): Promise<void> => {
   const attempt = ++state.pairingAttempt
   const generation = RemoteServerConnection.getGeneration()
   const result = await pairServer(value)
-  if (
-    attempt !== state.pairingAttempt ||
-    generation !== RemoteServerConnection.getGeneration()
-  )
-    throw new Error(
-      'Remote workspace changed while pairing; connect with a new pairing URL',
-    )
+  if (attempt !== state.pairingAttempt || generation !== RemoteServerConnection.getGeneration())
+    throw new Error('Remote workspace changed while pairing; connect with a new pairing URL')
   const workspaceUri = toWorkspaceUri(result.websocketUrl, result.workspacePath)
   const previous = RemoteServerConnection.getOptions()
   const options = getConnectionOptions(result, workspaceUri, account)
@@ -231,10 +172,7 @@ export const connectWithPairingUrl = async (
       try {
         await Session.save(options)
       } catch {
-        void showNotification(
-          'warning',
-          'Connected, but the session could not be saved. Reloading will require a fresh pairing URL.',
-        ).catch(() => {})
+        void showNotification('warning', 'Connected, but the session could not be saved. Reloading will require a fresh pairing URL.').catch(() => {})
       }
     }
   } catch (error) {
@@ -251,10 +189,7 @@ interface AccountMachine {
   readonly disabled: boolean
   readonly hostname: string
 }
-export const authorizeAccount = async (
-  hostname: string,
-  execute: typeof executeCommand = executeCommand,
-): Promise<PairingResult> => {
+export const authorizeAccount = async (hostname: string, execute: typeof executeCommand = executeCommand): Promise<PairingResult> => {
   const grant = (await execute('remote-server.authorizeBrowser', hostname)) as {
     authorization: string
     publicUrl: string
@@ -284,32 +219,17 @@ export const connectAccount = async (
   getRemoteCliUrl?: () => Promise<string>,
   hostname?: string,
 ): Promise<void> => {
-  if (
-    hostname !== undefined &&
-    (typeof hostname !== 'string' ||
-      hostname.length > 253 ||
-      !/^[a-z0-9.-]+$/.test(hostname))
-  )
+  if (hostname !== undefined && (typeof hostname !== 'string' || hostname.length > 253 || !/^[a-z0-9.-]+$/.test(hostname)))
     throw new Error('Invalid remote hostname')
   const result = (await execute('remote-server.getMachines')) as {
     machines: AccountMachine[]
   }
   const machines = result.machines.filter((machine) => !machine.disabled)
-  if (
-    hostname !== undefined &&
-    machines.every((machine) => machine.hostname !== hostname)
-  )
-    throw new Error(
-      'This remote machine is disabled or does not belong to your active LVCE account.',
-    )
+  if (hostname !== undefined && machines.every((machine) => machine.hostname !== hostname))
+    throw new Error('This remote machine is disabled or does not belong to your active LVCE account.')
   if (machines.length === 0)
-    throw new Error(
-      'No remote machines belong to your LVCE account. Run Remote Server: Manage Tunnel Access to approve a machine.',
-    )
-  let selected =
-    hostname === undefined
-      ? machines[0]
-      : machines.find((machine) => machine.hostname === hostname)!
+    throw new Error('No remote machines belong to your LVCE account. Run Remote Server: Manage Tunnel Access to approve a machine.')
+  let selected = hostname === undefined ? machines[0] : machines.find((machine) => machine.hostname === hostname)!
   if (hostname === undefined && machines.length > 1) {
     const choice = (await showPick({
       items: machines.map((machine) => ({
@@ -319,75 +239,43 @@ export const connectAccount = async (
       })),
       placeholder: 'Select a remote machine from your LVCE account',
     })) as string | undefined
-    selected = machines.find((machine) => machine.hostname === choice)!
-    if (!selected) return
+    const chosen = machines.find((machine) => machine.hostname === choice)
+    if (!chosen) return
+    selected = chosen
   }
-  if (!selected.browserAccess)
-    throw new Error(
-      'Update and restart this remote server to enable account connections.',
-    )
-  await connectWithPairingUrl(
-    '',
-    setUri,
-    () => authorizeAccount(selected.hostname, execute),
-    true,
-    getRemoteCliUrl,
-  )
+  if (!selected.browserAccess) throw new Error('Update and restart this remote server to enable account connections.')
+  await connectWithPairingUrl('', setUri, () => authorizeAccount(selected.hostname, execute), true, getRemoteCliUrl)
 }
 
 export const prepareWorkspace = async (
   uri: string,
   promptForPairing = true,
   authorize: (hostname: string) => Promise<PairingResult> = authorizeAccount,
-  getRemoteCliUrl: () => Promise<string> = () =>
-    RemoteServerConnection.getWebSocketUrl('shared-process'),
+  getRemoteCliUrl: () => Promise<string> = () => RemoteServerConnection.getWebSocketUrl('shared-process'),
 ): Promise<Parameters<SetWorkspaceUri>[2] | undefined> => {
-  if (!RemoteServerConnection.getOptions())
-    await RemoteServerConnection.restore()
+  if (!RemoteServerConnection.getOptions()) await RemoteServerConnection.restore()
   await RemoteServerConnection.validateAccountSession()
   if (!RemoteServerConnection.getOptions()) {
     const url = new URL(uri)
-    if (
-      url.protocol !== 'remote-server:' ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    )
-      throw new Error('Invalid remote workspace URI')
+    if (url.protocol !== 'remote-server:' || url.username || url.password || url.search || url.hash) throw new Error('Invalid remote workspace URI')
     const generation = RemoteServerConnection.getGeneration()
     const attempt = ++state.pairingAttempt
     try {
       const result = await authorize(url.host)
-      if (
-        generation !== RemoteServerConnection.getGeneration() ||
-        attempt !== state.pairingAttempt
-      )
+      if (generation !== RemoteServerConnection.getGeneration() || attempt !== state.pairingAttempt)
         throw new Error('Remote workspace changed while authorizing')
-      const options = getConnectionOptions(
-        result,
-        toWorkspaceUri(result.websocketUrl, result.workspacePath),
-        true,
-      )
+      const options = getConnectionOptions(result, toWorkspaceUri(result.websocketUrl, result.workspacePath), true)
       RemoteServerConnection.set(options)
       await Session.save(options)
     } catch (error) {
-      if (
-        !promptForPairing ||
-        attempt !== state.pairingAttempt ||
-        generation !== RemoteServerConnection.getGeneration()
-      )
-        throw error
+      if (!promptForPairing || attempt !== state.pairingAttempt || generation !== RemoteServerConnection.getGeneration()) throw error
       await connect()
       return undefined
     }
   }
   RemoteServerConnection.assertWorkspace(uri)
   const url = new URL(uri)
-  if (url.search || url.hash)
-    throw new Error(
-      'Remote workspace URI must not contain credentials or parameters',
-    )
+  if (url.search || url.hash) throw new Error('Remote workspace URI must not contain credentials or parameters')
   return {
     command: RemoteServerConnection.commandId,
     disposeCommand: 'remote-server.releaseWorkspace',
@@ -398,8 +286,7 @@ export const prepareWorkspace = async (
 
 export const disconnectAccount = async (): Promise<void> => {
   state.pairingAttempt++
-  if (!RemoteServerConnection.getOptions())
-    await RemoteServerConnection.restore()
+  if (!RemoteServerConnection.getOptions()) await RemoteServerConnection.restore()
   const options = RemoteServerConnection.getOptions()
   if (options?.account) await RemoteServerConnection.revoke()
   else if (!options) await RemoteServerConnection.dispose()
@@ -428,33 +315,23 @@ const switchContainerWorkspace = async (
   }
 }
 
-export const reopenInContainer = async (
-  getUri: () => Promise<string>,
-  setUri: SetWorkspaceUri = setWorkspaceUri,
-): Promise<void> => {
-  if (containerState.changing)
-    throw new Error('A container workspace change is already in progress')
+export const reopenInContainer = async (getUri: () => Promise<string>, setUri: SetWorkspaceUri = setWorkspaceUri): Promise<void> => {
+  if (containerState.changing) throw new Error('A container workspace change is already in progress')
   containerState.changing = true
   try {
     const original = await getUri()
-    if (!RemoteServerConnection.getOptions())
-      await RemoteServerConnection.restore()
+    if (!RemoteServerConnection.getOptions()) await RemoteServerConnection.restore()
     RemoteServerConnection.assertWorkspace(original)
     if (ContainerWorkspace.getContainer(original)) return
     const previous = RemoteServerConnection.getOptions()!
     const result = await RemoteServerConnection.openContainer(original)
-    if (original !== (await getUri()))
-      throw new Error('Workspace changed while the container was starting')
+    if (original !== (await getUri())) throw new Error('Workspace changed while the container was starting')
     await switchContainerWorkspace(
       previous,
       {
         ...previous,
         hostWorkspaceUri: original,
-        workspaceUri: ContainerWorkspace.create(
-          original,
-          result.id,
-          result.workspacePath,
-        ),
+        workspaceUri: ContainerWorkspace.create(original, result.id, result.workspacePath),
       },
       setUri,
     )
@@ -463,24 +340,15 @@ export const reopenInContainer = async (
   }
 }
 
-export const reopenOnHost = async (
-  setUri: SetWorkspaceUri = setWorkspaceUri,
-): Promise<void> => {
-  if (containerState.changing)
-    throw new Error('A container workspace change is already in progress')
-  if (!RemoteServerConnection.getOptions())
-    await RemoteServerConnection.restore()
+export const reopenOnHost = async (setUri: SetWorkspaceUri = setWorkspaceUri): Promise<void> => {
+  if (containerState.changing) throw new Error('A container workspace change is already in progress')
+  if (!RemoteServerConnection.getOptions()) await RemoteServerConnection.restore()
   const previous = RemoteServerConnection.getOptions()
-  if (!previous?.hostWorkspaceUri)
-    throw new Error('The workspace is already on the host')
+  if (!previous?.hostWorkspaceUri) throw new Error('The workspace is already on the host')
   containerState.changing = true
   try {
     const { hostWorkspaceUri, ...options } = previous
-    await switchContainerWorkspace(
-      previous,
-      { ...options, workspaceUri: hostWorkspaceUri },
-      setUri,
-    )
+    await switchContainerWorkspace(previous, { ...options, workspaceUri: hostWorkspaceUri }, setUri)
   } finally {
     containerState.changing = false
   }

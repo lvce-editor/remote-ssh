@@ -1,10 +1,6 @@
 import type { NotificationType } from '@lvce-editor/api'
 
-export type ConnectionStatus =
-  | 'connected'
-  | 'disconnected'
-  | 'disposed'
-  | 'reconnecting'
+export type ConnectionStatus = 'connected' | 'disconnected' | 'disposed' | 'reconnecting'
 
 export interface ConnectionState {
   readonly attempt: number
@@ -23,18 +19,10 @@ export interface ConnectionMonitorDependencies {
   readonly retryDelay: () => Promise<void>
   readonly startProgress: (message: string) => Promise<number | undefined>
   readonly updateProgress: (id: number, message: string) => Promise<void>
-  readonly waitForState: (
-    workspaceUri: string,
-    version: number,
-  ) => Promise<unknown>
+  readonly waitForState: (workspaceUri: string, version: number) => Promise<unknown>
 }
 
-const statuses = new Set<string>([
-  'connected',
-  'disconnected',
-  'disposed',
-  'reconnecting',
-])
+const statuses = new Set<string>(['connected', 'disconnected', 'disposed', 'reconnecting'])
 
 const watcherTokens = new Map<string, symbol>()
 
@@ -42,12 +30,7 @@ export const reconnectingMessage = 'Disconnected. Attempting to reconnect…'
 
 export const parseState = (value: unknown): ConnectionState => {
   const state = value as Partial<ConnectionState> | undefined
-  if (
-    !state ||
-    typeof state.status !== 'string' ||
-    !statuses.has(state.status) ||
-    typeof state.version !== 'number'
-  ) {
+  if (!state || typeof state.status !== 'string' || !statuses.has(state.status) || typeof state.version !== 'number') {
     throw new TypeError('Remote SSH returned an invalid connection state')
   }
   return {
@@ -91,10 +74,7 @@ const endProgress = async (session: MonitorSession): Promise<void> => {
   }
 }
 
-const startProgress = async (
-  session: MonitorSession,
-  message: string,
-): Promise<void> => {
+const startProgress = async (session: MonitorSession, message: string): Promise<void> => {
   try {
     session.progressId = await session.dependencies.startProgress(message)
   } catch {
@@ -102,10 +82,7 @@ const startProgress = async (
   }
 }
 
-const getAttemptMessage = (
-  workspaceUri: string,
-  state: ConnectionState,
-): string => {
+const getAttemptMessage = (workspaceUri: string, state: ConnectionState): string => {
   const message = `Reconnecting to SSH workspace ${workspaceUri} (attempt ${state.attempt} of ${state.maxAttempts})`
   if (state.attempt > 1 && state.error) {
     return `${message}; previous attempt failed: ${state.error}`
@@ -113,21 +90,13 @@ const getAttemptMessage = (
   return message
 }
 
-const handleReconnecting = async (
-  session: MonitorSession,
-  state: ConnectionState,
-): Promise<void> => {
+const handleReconnecting = async (session: MonitorSession, state: ConnectionState): Promise<void> => {
   const { dependencies, workspaceUri } = session
   const message = getReconnectingMessage(state)
   if (session.disconnectedAt === undefined) {
     session.disconnectedAt = dependencies.now()
     session.lastAttempt = -1
-    await dependencies.log(
-      withDetail(
-        `Lost connection to SSH workspace ${workspaceUri}`,
-        state.error,
-      ),
-    )
+    await dependencies.log(withDetail(`Lost connection to SSH workspace ${workspaceUri}`, state.error))
     await startProgress(session, message)
   } else if (session.progressId !== undefined) {
     await dependencies.updateProgress(session.progressId, message)
@@ -153,30 +122,19 @@ const handleConnected = async (session: MonitorSession): Promise<void> => {
   } catch {
     // New process connections request the current backend themselves.
   }
-  await dependencies.log(
-    `Reconnected to SSH workspace ${workspaceUri} in ${elapsed} ms`,
-  )
+  await dependencies.log(`Reconnected to SSH workspace ${workspaceUri} in ${elapsed} ms`)
 }
 
-const handleDisconnected = async (
-  session: MonitorSession,
-  state: ConnectionState,
-): Promise<void> => {
+const handleDisconnected = async (session: MonitorSession, state: ConnectionState): Promise<void> => {
   await endProgress(session)
   session.disconnectedAt = undefined
-  const message = withDetail(
-    'Lost connection to the SSH host and could not reconnect',
-    state.error,
-  )
+  const message = withDetail('Lost connection to the SSH host and could not reconnect', state.error)
   await session.dependencies.log(`ERROR: ${message}`)
   await session.dependencies.notify('error', message)
 }
 
 // Returns false once the workspace connection has been disposed.
-const handleState = async (
-  session: MonitorSession,
-  state: ConnectionState,
-): Promise<boolean> => {
+const handleState = async (session: MonitorSession, state: ConnectionState): Promise<boolean> => {
   switch (state.status) {
     case 'connected':
       await handleConnected(session)
@@ -192,24 +150,15 @@ const handleState = async (
   }
 }
 
-const readState = async (
-  session: MonitorSession,
-  version: number,
-): Promise<ConnectionState | undefined> => {
+const readState = async (session: MonitorSession, version: number): Promise<ConnectionState | undefined> => {
   try {
-    return parseState(
-      await session.dependencies.waitForState(session.workspaceUri, version),
-    )
+    return parseState(await session.dependencies.waitForState(session.workspaceUri, version))
   } catch {
     return undefined
   }
 }
 
-const run = async (
-  workspaceUri: string,
-  token: symbol,
-  dependencies: ConnectionMonitorDependencies,
-): Promise<void> => {
+const run = async (workspaceUri: string, token: symbol, dependencies: ConnectionMonitorDependencies): Promise<void> => {
   const isActive = (): boolean => watcherTokens.get(workspaceUri) === token
   const session: MonitorSession = {
     dependencies,
@@ -243,10 +192,7 @@ const run = async (
 }
 
 // Resolves when monitoring ends; monitoring errors are never surfaced.
-export const watch = async (
-  workspaceUri: string,
-  dependencies: ConnectionMonitorDependencies,
-): Promise<void> => {
+export const watch = async (workspaceUri: string, dependencies: ConnectionMonitorDependencies): Promise<void> => {
   if (watcherTokens.has(workspaceUri)) {
     return
   }

@@ -32,10 +32,7 @@ void test('returns a newer state immediately instead of waiting', async () => {
   const first = ConnectionState.set('host', { status: 'reconnecting' })
   const second = ConnectionState.set('host', { status: 'connected' })
   strictEqual(second.version > first.version, true)
-  deepStrictEqual(
-    await ConnectionState.waitForChange('host', first.version),
-    second,
-  )
+  deepStrictEqual(await ConnectionState.waitForChange('host', first.version), second)
 })
 
 void test('keeps hosts independent', async () => {

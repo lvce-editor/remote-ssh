@@ -2,9 +2,7 @@ import { RemoteSshError } from '../RemoteSshError/RemoteSshError.ts'
 
 // Delay before each reconnection attempt. The first attempt starts
 // immediately; later attempts back off to give the network time to recover.
-export const reconnectDelays: readonly number[] = [
-  0, 1000, 2000, 5000, 10_000, 20_000, 30_000, 30_000, 30_000, 30_000,
-]
+export const reconnectDelays: readonly number[] = [0, 1000, 2000, 5000, 10_000, 20_000, 30_000, 30_000, 30_000, 30_000]
 
 // Retrying cannot fix these failures; they need the user to act.
 const permanentErrorCodes = new Set([
@@ -15,17 +13,13 @@ const permanentErrorCodes = new Set([
 ])
 
 export const isRetryable = (error: unknown): boolean => {
-  return !(
-    error instanceof RemoteSshError && permanentErrorCodes.has(error.code)
-  )
+  return !(error instanceof RemoteSshError && permanentErrorCodes.has(error.code))
 }
 
 export type Wait = (milliseconds: number, signal: AbortSignal) => Promise<void>
 
 const getAbortError = (signal: AbortSignal): Error => {
-  return signal.reason instanceof Error
-    ? signal.reason
-    : new Error('Remote SSH reconnection was cancelled')
+  return signal.reason instanceof Error ? signal.reason : new Error('Remote SSH reconnection was cancelled')
 }
 
 const wait: Wait = (milliseconds, signal) => {

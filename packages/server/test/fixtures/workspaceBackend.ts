@@ -5,10 +5,7 @@ import { WebSocketServer } from 'ws'
 
 const startupGate = process.env.LVCE_REMOTE_SSH_TEST_STARTUP_GATE
 if (startupGate) {
-  await appendFile(
-    `${startupGate}.started`,
-    `${JSON.stringify({ backendPid: process.pid, pid: process.ppid })}\n`,
-  )
+  await appendFile(`${startupGate}.started`, `${JSON.stringify({ backendPid: process.pid, pid: process.ppid })}\n`)
   while (await stat(startupGate).catch(() => undefined)) {
     await setTimeout(10)
   }
@@ -38,9 +35,7 @@ webSocketServer.on('connection', (webSocket) => {
       return
     }
     const requestPath = process.env.LVCE_REMOTE_SSH_TEST_OPEN_REQUEST_PATH
-    const writeRequest = requestPath
-      ? writeFile(requestPath, JSON.stringify(request.params[0]))
-      : Promise.resolve()
+    const writeRequest = requestPath ? writeFile(requestPath, JSON.stringify(request.params[0])) : Promise.resolve()
     void writeRequest.then(() => {
       webSocket.send(JSON.stringify({ id: request.id, result: true }))
     })

@@ -12,21 +12,11 @@ void test('builds the node process declared by the extension manifest', async ()
     define: {},
     outdir,
   })
-  const manifest = JSON.parse(
-    await readFile(path.join(extension, 'extension.json'), 'utf8'),
-  ) as { rpc: Array<{ id: string; url: string }> }
-  const rpc = manifest.rpc.find(
-    (candidate) => candidate.id === 'builtin.remote-ssh.node',
-  )
+  const manifest = JSON.parse(await readFile(path.join(extension, 'extension.json'), 'utf8')) as { rpc: Array<{ id: string; url: string }> }
+  const rpc = manifest.rpc.find((candidate) => candidate.id === 'builtin.remote-ssh.node')
   ok(rpc)
-  const relativeOutput = path
-    .relative(extension, options.outfile)
-    .split(path.sep)
-    .join('/')
+  const relativeOutput = path.relative(extension, options.outfile).split(path.sep).join('/')
 
   strictEqual(relativeOutput, rpc.url)
-  strictEqual(
-    options.entryPoints[0],
-    path.join(root, 'packages', 'node', 'src', 'remoteSshProcess.ts'),
-  )
+  strictEqual(options.entryPoints[0], path.join(root, 'packages', 'node', 'src', 'remoteSshProcess.ts'))
 })

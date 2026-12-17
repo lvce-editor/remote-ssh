@@ -33,10 +33,7 @@ export const disposeRpc = async (rpc: DisposableRpc): Promise<void> => {
   }
 }
 
-export const invoke = async (
-  method: string,
-  ...params: readonly unknown[]
-): Promise<unknown> => {
+export const invoke = async (method: string, ...params: readonly unknown[]): Promise<unknown> => {
   const rpc = await getRpc()
   return rpc.invoke(method, ...params)
 }

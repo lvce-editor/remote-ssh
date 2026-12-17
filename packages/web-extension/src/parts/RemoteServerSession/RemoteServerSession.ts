@@ -16,10 +16,7 @@ const state: { storage: Storage | undefined; pending: Promise<unknown> } = {
 export const configure = (value: Storage | undefined): void => {
   state.storage = value
 }
-const run = async <T>(
-  previous: Promise<unknown>,
-  operation: () => Promise<T>,
-): Promise<T> => {
+const run = async <T>(previous: Promise<unknown>, operation: () => Promise<T>): Promise<T> => {
   await previous
   return operation()
 }
@@ -55,14 +52,8 @@ const isValid = (value: unknown): value is ConnectionOptions => {
   if (
     typeof options.sessionToken !== 'string' ||
     !/^[a-f0-9]{64}$/.test(options.sessionToken) ||
-    (!options.account &&
-      (typeof options.expiresAt !== 'number' ||
-        !Number.isFinite(options.expiresAt) ||
-        options.expiresAt <= Date.now())) ||
-    (options.account &&
-      options.expiresAt !== undefined &&
-      (!Number.isFinite(options.expiresAt) ||
-        options.expiresAt <= Date.now())) ||
+    (!options.account && (typeof options.expiresAt !== 'number' || !Number.isFinite(options.expiresAt) || options.expiresAt <= Date.now())) ||
+    (options.account && options.expiresAt !== undefined && (!Number.isFinite(options.expiresAt) || options.expiresAt <= Date.now())) ||
     typeof options.websocketUrl !== 'string' ||
     typeof options.workspaceUri !== 'string'
   )
@@ -70,12 +61,9 @@ const isValid = (value: unknown): value is ConnectionOptions => {
   try {
     const endpoint = new URL(options.websocketUrl)
     const workspace = new URL(options.workspaceUri)
-    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(
-      endpoint.hostname,
-    )
+    const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname)
     return (
-      (endpoint.protocol === 'wss:' ||
-        (endpoint.protocol === 'ws:' && loopback)) &&
+      (endpoint.protocol === 'wss:' || (endpoint.protocol === 'ws:' && loopback)) &&
       !endpoint.username &&
       !endpoint.password &&
       !endpoint.search &&
@@ -108,11 +96,7 @@ export const load = (): Promise<ConnectionOptions | undefined> => {
     }
     if (isValid(value)) {
       if (!value.account) return value
-      if (
-        value.accountId &&
-        value.accountId === (await target?.getAccountId?.())
-      )
-        return value
+      if (value.accountId && value.accountId === (await target?.getAccountId?.())) return value
     }
     await target?.deleteSecret(key)
     return undefined

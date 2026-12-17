@@ -1,10 +1,7 @@
 import { deepStrictEqual, rejects, strictEqual } from 'node:assert/strict'
 import { test } from 'node:test'
 import type { OpenRequest } from '../src/parts/SshTransport/SshTransport.ts'
-import {
-  ConnectionSession,
-  type Transport,
-} from '../src/parts/ConnectionSession/ConnectionSession.ts'
+import { ConnectionSession, type Transport } from '../src/parts/ConnectionSession/ConnectionSession.ts'
 
 const fixture = (
   name: string,
@@ -23,10 +20,7 @@ const fixture = (
       calls.push('dispose')
     },
     events,
-    forwardPort: async (
-      _workspace,
-      remotePort,
-    ): Promise<{ localPort: number; remotePort: number }> => ({
+    forwardPort: async (_workspace, remotePort): Promise<{ localPort: number; remotePort: number }> => ({
       localPort: remotePort,
       remotePort,
     }),
@@ -110,10 +104,7 @@ void test('failed handover retains original requests and cancellation rejects CL
     () => {},
   )
   await rejects(session.switchTo(failed), /probe failed/)
-  strictEqual(
-    await session.invokeBackend('file-system-process', 'read', []),
-    'old',
-  )
+  strictEqual(await session.invokeBackend('file-system-process', 'read', []), 'old')
   const cli = session.waitForOpenRequest()
   controller.abort()
   await rejects(cli, /closed/)

@@ -2,17 +2,12 @@ import type { FileSystemDirent, FileSystemProvider } from '@lvce-editor/api'
 import * as ContainerWorkspace from '../ContainerWorkspace/ContainerWorkspace.ts'
 import * as RemoteServerConnection from '../RemoteServerConnection/RemoteServerConnection.ts'
 
-export type Invoke = (
-  method: string,
-  ...params: readonly unknown[]
-) => Promise<unknown>
+export type Invoke = (method: string, ...params: readonly unknown[]) => Promise<unknown>
 
 export interface RemoteServerFileSystem extends FileSystemProvider {
   readonly getDirectoryVersion: (uri: string) => Promise<string | null>
   readonly mkdir: (uri: string) => Promise<void>
-  readonly readDirWithFileTypes: (
-    uri: string,
-  ) => Promise<readonly FileSystemDirent[]>
+  readonly readDirWithFileTypes: (uri: string) => Promise<readonly FileSystemDirent[]>
   readonly readFile: (uri: string) => Promise<string>
   readonly remove: (uri: string) => Promise<void>
   readonly rename: (oldUri: string, newUri: string) => Promise<void>
@@ -20,9 +15,7 @@ export interface RemoteServerFileSystem extends FileSystemProvider {
   readonly writeFile: (uri: string, content: string) => Promise<void>
 }
 
-const getLocation = (
-  uri: string,
-): { readonly authority: string; readonly path: string } => {
+const getLocation = (uri: string): { readonly authority: string; readonly path: string } => {
   const url = new URL(uri)
   if (url.protocol !== 'remote-server:' || !url.host) {
     throw new TypeError(`Invalid remote server URI: ${uri}`)
@@ -39,16 +32,10 @@ const toFileUri = (filePath: string): string => {
   return url.href
 }
 
-const invokeFileSystem = async (
-  invoke: Invoke,
-  method: string,
-  uri: string,
-  ...params: readonly unknown[]
-): Promise<unknown> => {
+const invokeFileSystem = async (invoke: Invoke, method: string, uri: string, ...params: readonly unknown[]): Promise<unknown> => {
   const location = getLocation(uri)
   if (invoke === RemoteServerConnection.invoke) {
-    if (!RemoteServerConnection.getOptions())
-      await RemoteServerConnection.restore()
+    if (!RemoteServerConnection.getOptions()) await RemoteServerConnection.restore()
     RemoteServerConnection.assertWorkspace(uri)
   }
   return invoke(method, toFileUri(location.path), ...params)
@@ -60,16 +47,10 @@ const requireMutable = (uri: string): void => {
   }
 }
 
-export const createRemoteServerFileSystem = (
-  invoke: Invoke = RemoteServerConnection.invoke,
-): RemoteServerFileSystem => {
+export const createRemoteServerFileSystem = (invoke: Invoke = RemoteServerConnection.invoke): RemoteServerFileSystem => {
   return {
     getDirectoryVersion: async (uri): Promise<string | null> => {
-      const value = await invokeFileSystem(
-        invoke,
-        'FileSystem.getDirectoryVersion',
-        uri,
-      )
+      const value = await invokeFileSystem(invoke, 'FileSystem.getDirectoryVersion', uri)
       return typeof value === 'string' && value.length > 0 ? value : null
     },
     id: 'remote-server',
@@ -79,11 +60,7 @@ export const createRemoteServerFileSystem = (
       await invokeFileSystem(invoke, 'FileSystem.mkdir', uri)
     },
     readDirWithFileTypes: async (uri): Promise<readonly FileSystemDirent[]> => {
-      const value = await invokeFileSystem(
-        invoke,
-        'FileSystem.readDirWithFileTypes',
-        uri,
-      )
+      const value = await invokeFileSystem(invoke, 'FileSystem.readDirWithFileTypes', uri)
       if (!Array.isArray(value)) {
         throw new TypeError('Remote server returned invalid directory entries')
       }
@@ -92,12 +69,7 @@ export const createRemoteServerFileSystem = (
         .toSorted((a, b) => String(a?.name).localeCompare(String(b?.name)))
     },
     readFile: async (uri): Promise<string> => {
-      const value = await invokeFileSystem(
-        invoke,
-        'FileSystem.readFile',
-        uri,
-        'utf8',
-      )
+      const value = await invokeFileSystem(invoke, 'FileSystem.readFile', uri, 'utf8')
       if (typeof value !== 'string') {
         throw new TypeError('Remote server returned invalid file content')
       }
@@ -111,8 +83,7 @@ export const createRemoteServerFileSystem = (
       const oldLocation = getLocation(oldUri)
       const newLocation = getLocation(newUri)
       if (invoke === RemoteServerConnection.invoke) {
-        if (!RemoteServerConnection.getOptions())
-          await RemoteServerConnection.restore()
+        if (!RemoteServerConnection.getOptions()) await RemoteServerConnection.restore()
         RemoteServerConnection.assertWorkspace(oldUri)
         RemoteServerConnection.assertWorkspace(newUri)
       }
@@ -131,24 +102,14 @@ export const createRemoteServerFileSystem = (
           throw error
         }
       }
-      await invoke(
-        'FileSystem.rename',
-        toFileUri(oldLocation.path),
-        toFileUri(newLocation.path),
-      )
+      await invoke('FileSystem.rename', toFileUri(oldLocation.path), toFileUri(newLocation.path))
     },
     stat: async (uri): Promise<number> => {
       return (await invokeFileSystem(invoke, 'FileSystem.stat', uri)) as number
     },
     writeFile: async (uri, content): Promise<void> => {
       requireMutable(uri)
-      await invokeFileSystem(
-        invoke,
-        'FileSystem.writeFile',
-        uri,
-        content,
-        'utf8',
-      )
+      await invokeFileSystem(invoke, 'FileSystem.writeFile', uri, content, 'utf8')
     },
   }
 }

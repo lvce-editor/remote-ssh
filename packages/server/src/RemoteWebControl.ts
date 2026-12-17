@@ -3,11 +3,7 @@ import { createServer, createConnection } from 'node:net'
 import type { RemoteWebGateway } from './RemoteWebGateway.ts'
 
 /** The containing directory must be private to the remote OS account. */
-export const listen = async (
-  socketPath: string,
-  gateway: RemoteWebGateway,
-  stopCloudflare?: () => void,
-): Promise<() => Promise<void>> => {
+export const listen = async (socketPath: string, gateway: RemoteWebGateway, stopCloudflare?: () => void): Promise<() => Promise<void>> => {
   const clients = new Set<ReturnType<typeof createConnection>>()
   const server = createServer((socket) => {
     clients.add(socket)
@@ -47,22 +43,15 @@ export const listen = async (
   await chmod(socketPath, 0o600)
   return async () => {
     for (const client of clients) client.destroy()
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    )
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
   }
 }
 
-export const request = async (
-  socketPath: string,
-  command: 'pair' | 'revoke' | 'cloudflare-stop',
-): Promise<string> => {
+export const request = async (socketPath: string, command: 'pair' | 'revoke' | 'cloudflare-stop'): Promise<string> => {
   return new Promise((resolve, reject) => {
     const socket = createConnection(socketPath)
     let response = ''
-    socket.setTimeout(5000, () =>
-      socket.destroy(new Error('Remote web control timed out')),
-    )
+    socket.setTimeout(5000, () => socket.destroy(new Error('Remote web control timed out')))
     socket.once('connect', () => socket.write(`${command}\n`))
     socket.on('data', (data) => {
       response += data.toString('utf8')

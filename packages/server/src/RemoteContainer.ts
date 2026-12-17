@@ -22,42 +22,23 @@ export interface ContainerBackend {
 }
 
 /** Keep lifecycle/configuration handling in the shipped Dev Containers extension. */
-export const openContainer = async (
-  installation: string,
-  workspaceFolder: string,
-  signal: AbortSignal,
-): Promise<ContainerBackend> => {
-  const moduleUrl = pathToFileURL(
-    join(
-      installation,
-      'lvce-server',
-      'extensions',
-      'builtin.devcontainer',
-      'dist',
-      'devcontainerWorkerModule.js',
-    ),
-  )
+export const openContainer = async (installation: string, workspaceFolder: string, signal: AbortSignal): Promise<ContainerBackend> => {
+  const moduleUrl = pathToFileURL(join(installation, 'lvce-server', 'extensions', 'builtin.devcontainer', 'dist', 'devcontainerWorkerModule.js'))
   const { commandMap } = await import(moduleUrl.href)
   signal.throwIfAborted()
   const result = await commandMap['DevContainer.openWorkspace']({
     workspaceFolder,
   })
-  if (!result?.ok)
-    throw new Error(result?.errorMessage || 'Could not start the devcontainer')
+  if (!result?.ok) throw new Error(result?.errorMessage || 'Could not start the devcontainer')
   signal.throwIfAborted()
   const state = await commandMap['DevContainer.getState']({ workspaceFolder })
-  if (
-    !/^[a-f0-9]{12,64}$/.test(state.containerId) ||
-    !state.remoteWorkspaceFolder?.startsWith('/')
-  )
+  if (!/^[a-f0-9]{12,64}$/.test(state.containerId) || !state.remoteWorkspaceFolder?.startsWith('/'))
     throw new Error('Devcontainer returned an invalid workspace')
   const cli = state.containerCli || 'docker'
   const user = state.remoteUser ? ['--user', state.remoteUser] : []
   const directory = `/tmp/lvce-tunnel-${randomBytes(16).toString('hex')}`
-  const run = async (args: string[], timeout = 120_000) =>
-    execute(cli, args, { signal, timeout, maxBuffer: 1024 * 1024 })
-  const inside = async (args: string[]) =>
-    run(['exec', ...user, state.containerId, ...args])
+  const run = async (args: string[], timeout = 120_000) => execute(cli, args, { signal, timeout, maxBuffer: 1024 * 1024 })
+  const inside = async (args: string[]) => run(['exec', ...user, state.containerId, ...args])
   const sockets = new Set<Socket>()
   const children = new Set<ReturnType<typeof spawn>>()
   const proxy = createServer((socket) => {
@@ -102,8 +83,7 @@ export const openContainer = async (
     signal.removeEventListener('abort', abort)
     for (const socket of sockets) socket.destroy()
     for (const child of children) child.kill()
-    if (proxy.listening)
-      await new Promise<void>((resolve) => proxy.close(() => resolve()))
+    if (proxy.listening) await new Promise<void>((resolve) => proxy.close(() => resolve()))
     // Kill only this backend, never the user's container or another window's server.
     await execute(
       cli,
@@ -127,27 +107,10 @@ export const openContainer = async (
   signal.addEventListener('abort', abort, { once: true })
   try {
     await inside(['mkdir', '-m', '700', directory])
-    await run([
-      'cp',
-      process.execPath,
-      `${state.containerId}:${directory}/node`,
-    ])
-    await run([
-      'cp',
-      join(installation, 'lvce-server'),
-      `${state.containerId}:${directory}/server`,
-    ])
+    await run(['cp', process.execPath, `${state.containerId}:${directory}/node`])
+    await run(['cp', join(installation, 'lvce-server'), `${state.containerId}:${directory}/server`])
     // docker cp preserves host ownership. Make copied runtime readable by remoteUser.
-    await run([
-      'exec',
-      '--user',
-      '0',
-      state.containerId,
-      'chmod',
-      '-R',
-      'a+rX',
-      directory,
-    ])
+    await run(['exec', '--user', '0', state.containerId, 'chmod', '-R', 'a+rX', directory])
     signal.throwIfAborted()
     backend = spawn(
       cli,
@@ -204,10 +167,7 @@ export const openContainer = async (
         break
       } catch {
         signal.throwIfAborted()
-        if (backend.exitCode !== null || Date.now() >= deadline)
-          throw new Error(
-            `Container editor backend failed to start: ${failure}`,
-          )
+        if (backend.exitCode !== null || Date.now() >= deadline) throw new Error(`Container editor backend failed to start: ${failure}`)
         await delay(100, undefined, { signal })
       }
     }
@@ -218,28 +178,17 @@ export const openContainer = async (
     signal.throwIfAborted()
     backend.once('exit', abort)
     const address = proxy.address()
-    if (!address || typeof address === 'string')
-      throw new Error('Container proxy did not start')
+    if (!address || typeof address === 'string') throw new Error('Container proxy did not start')
     return {
       close,
       port: address.port,
       token,
       workspacePath: state.remoteWorkspaceFolder,
       terminal: async (cwd: string) => {
-        const relative = posix.relative(
-          state.remoteWorkspaceFolder,
-          cwd || state.remoteWorkspaceFolder,
-        )
-        if (relative === '..' || relative.startsWith('../'))
-          throw new Error('Terminal path is outside the container workspace')
-        const uri =
-          result.workspaceUri +
-          (relative
-            ? '/' + relative.split('/').map(encodeURIComponent).join('/')
-            : '')
-        const options = await commandMap[
-          'DevContainer.getTerminalSpawnOptions'
-        ](result.workspaceUri, uri)
+        const relative = posix.relative(state.remoteWorkspaceFolder, cwd || state.remoteWorkspaceFolder)
+        if (relative === '..' || relative.startsWith('../')) throw new Error('Terminal path is outside the container workspace')
+        const uri = result.workspaceUri + (relative ? '/' + relative.split('/').map(encodeURIComponent).join('/') : '')
+        const options = await commandMap['DevContainer.getTerminalSpawnOptions'](result.workspaceUri, uri)
         return {
           ...options,
           dispose: async () => {

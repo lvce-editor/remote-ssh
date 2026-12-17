@@ -1,25 +1,14 @@
 import { afterEach, expect, jest, test } from '@jest/globals'
 import type { SetWorkspaceUri } from '../src/parts/RemoteServerConnect/RemoteServerConnect.ts'
-const executeCommand =
-  jest.fn<(...args: readonly unknown[]) => Promise<unknown>>()
+const executeCommand = jest.fn<(...args: readonly unknown[]) => Promise<unknown>>()
 const setUri = jest.fn<SetWorkspaceUri>(async () => {})
 const showQuickPick = jest.fn<(...args: unknown[]) => Promise<unknown>>()
-const Connect =
-  await import('../src/parts/RemoteServerConnect/RemoteServerConnect.ts')
-const Connection =
-  await import('../src/parts/RemoteServerConnection/RemoteServerConnection.ts')
-const Session =
-  await import('../src/parts/RemoteServerSession/RemoteServerSession.ts')
+const Connect = await import('../src/parts/RemoteServerConnect/RemoteServerConnect.ts')
+const Connection = await import('../src/parts/RemoteServerConnection/RemoteServerConnection.ts')
+const Session = await import('../src/parts/RemoteServerSession/RemoteServerSession.ts')
 const result = {
   authentication: 'websocket-ticket',
-  capabilities: [
-    'file-system-process',
-    'file-watcher-explorer',
-    'terminal-process',
-    'search-process',
-    'shared-process',
-    'extension-node-process',
-  ],
+  capabilities: ['file-system-process', 'file-watcher-explorer', 'terminal-process', 'search-process', 'shared-process', 'extension-node-process'],
   protocolVersion: 1,
   sessionExpiresAt: null,
   sessionToken: 'a'.repeat(64),
@@ -38,9 +27,7 @@ const configure = (): void => {
   executeCommand.mockImplementation(async (command) => {
     if (command === 'remote-server.getMachines')
       return {
-        machines: [
-          { browserAccess: true, disabled: false, hostname: 'remote.test' },
-        ],
+        machines: [{ browserAccess: true, disabled: false, hostname: 'remote.test' }],
       }
     if (command === 'remote-server.authorizeBrowser')
       return {
@@ -54,15 +41,8 @@ const configure = (): void => {
 }
 test('a fresh browser connects from its LVCE account with no pairing input', async () => {
   configure()
-  const fetchSpy = jest
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(Response.json(result))
-  await Connect.connectAccount(
-    executeCommand,
-    showQuickPick,
-    setUri,
-    getRemoteCliUrl,
-  )
+  const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(result))
+  await Connect.connectAccount(executeCommand, showQuickPick, setUri, getRemoteCliUrl)
   expect(showQuickPick).not.toHaveBeenCalled()
   expect(fetchSpy).toHaveBeenCalledWith(
     new URL('https://remote.test/auth/account'),
@@ -89,12 +69,7 @@ test('opening a workspace link in a new browser authorizes through its account w
   configure()
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(result))
   await expect(
-    Connect.prepareWorkspace(
-      'remote-server://remote.test/project',
-      false,
-      (host) => Connect.authorizeAccount(host, executeCommand),
-      getRemoteCliUrl,
-    ),
+    Connect.prepareWorkspace('remote-server://remote.test/project', false, (host) => Connect.authorizeAccount(host, executeCommand), getRemoteCliUrl),
   ).resolves.toMatchObject({ workspacePath: '/project' })
   expect(setUri).not.toHaveBeenCalled()
 })
@@ -127,12 +102,7 @@ test('a restarted server replaces the expired local session using the account', 
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
     .mockResolvedValueOnce(Response.json(result))
   await expect(
-    Connect.prepareWorkspace(
-      'remote-server://remote.test/project',
-      false,
-      (host) => Connect.authorizeAccount(host, executeCommand),
-      getRemoteCliUrl,
-    ),
+    Connect.prepareWorkspace('remote-server://remote.test/project', false, (host) => Connect.authorizeAccount(host, executeCommand), getRemoteCliUrl),
   ).resolves.toMatchObject({ workspacePath: '/project' })
   expect(Connection.getOptions()?.sessionToken).toBe(result.sessionToken)
 })
@@ -159,16 +129,8 @@ test('selects among account machines using the quick pick value', async () => {
   })
   showQuickPick.mockResolvedValue('remote.test')
   jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(result))
-  await Connect.connectAccount(
-    executeCommand,
-    showQuickPick,
-    setUri,
-    getRemoteCliUrl,
-  )
-  expect(executeCommand).toHaveBeenCalledWith(
-    'remote-server.authorizeBrowser',
-    'remote.test',
-  )
+  await Connect.connectAccount(executeCommand, showQuickPick, setUri, getRemoteCliUrl)
+  expect(executeCommand).toHaveBeenCalledWith('remote-server.authorizeBrowser', 'remote.test')
   expect(Connection.getOptions()?.accountId).toBe('owner')
 })
 
@@ -192,9 +154,7 @@ test('signing out revokes an account session saved before the current runtime wa
     websocketUrl: 'wss://remote.test/',
     workspaceUri: 'remote-server://remote.test/project',
   })
-  const fetchSpy = jest
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(Response.json({ ok: true }))
+  const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: true }))
   await Connect.disconnectAccount()
   expect(fetchSpy).toHaveBeenCalledWith(
     new URL('https://remote.test/auth/revoke'),
@@ -233,67 +193,34 @@ for (const hostname of ['first.test', 'remote.test']) {
         workspacePath,
       }),
     )
-    await Connect.connectAccount(
-      executeCommand,
-      showQuickPick,
-      setUri,
-      getRemoteCliUrl,
-      hostname,
-    )
+    await Connect.connectAccount(executeCommand, showQuickPick, setUri, getRemoteCliUrl, hostname)
     expect(showQuickPick).not.toHaveBeenCalled()
-    expect(executeCommand).toHaveBeenCalledWith(
-      'remote-server.authorizeBrowser',
-      hostname,
-    )
-    expect(setUri).toHaveBeenCalledWith(
-      `remote-server://${hostname}${workspacePath}`,
-      '/',
-      expect.objectContaining({ workspacePath }),
-    )
+    expect(executeCommand).toHaveBeenCalledWith('remote-server.authorizeBrowser', hostname)
+    expect(setUri).toHaveBeenCalledWith(`remote-server://${hostname}${workspacePath}`, '/', expect.objectContaining({ workspacePath }))
   })
 }
 
+const unavailableMachineMessage = 'This remote machine is disabled or does not belong to your active LVCE account.'
+
 test.each([
-  { browserAccess: true, disabled: false, hostname: 'other.test' },
-  { browserAccess: true, disabled: true, hostname: 'remote.test' },
-  { browserAccess: false, disabled: false, hostname: 'remote.test' },
-])(
-  'launch never falls back to a different machine when the target is unavailable: %j',
-  async (machine) => {
-    executeCommand.mockResolvedValue({
-      machines: [
-        machine,
-        { browserAccess: true, disabled: false, hostname: 'fallback.test' },
-      ],
-    })
-    await expect(
-      Connect.connectAccount(
-        executeCommand,
-        showQuickPick,
-        setUri,
-        getRemoteCliUrl,
-        'remote.test',
-      ),
-    ).rejects.toThrow()
-    expect(showQuickPick).not.toHaveBeenCalled()
-    expect(setUri).not.toHaveBeenCalled()
-    expect(executeCommand).toHaveBeenCalledTimes(1)
-  },
-)
+  [{ browserAccess: true, disabled: false, hostname: 'other.test' }, unavailableMachineMessage],
+  [{ browserAccess: true, disabled: true, hostname: 'remote.test' }, unavailableMachineMessage],
+  [{ browserAccess: false, disabled: false, hostname: 'remote.test' }, 'Update and restart this remote server to enable account connections.'],
+])('launch never falls back to a different machine when the target is unavailable: %j', async (machine, message) => {
+  executeCommand.mockResolvedValue({
+    machines: [machine, { browserAccess: true, disabled: false, hostname: 'fallback.test' }],
+  })
+  await expect(Connect.connectAccount(executeCommand, showQuickPick, setUri, getRemoteCliUrl, 'remote.test')).rejects.toThrow(message)
+  expect(showQuickPick).not.toHaveBeenCalled()
+  expect(setUri).not.toHaveBeenCalled()
+  expect(executeCommand).toHaveBeenCalledTimes(1)
+})
 
 test('launch propagates unavailable server errors without opening an empty workspace', async () => {
   configure()
-  jest
-    .spyOn(globalThis, 'fetch')
-    .mockRejectedValue(new TypeError('Failed to fetch'))
-  await expect(
-    Connect.connectAccount(
-      executeCommand,
-      showQuickPick,
-      setUri,
-      getRemoteCliUrl,
-      'remote.test',
-    ),
-  ).rejects.toThrow('Could not reach the remote server')
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+  await expect(Connect.connectAccount(executeCommand, showQuickPick, setUri, getRemoteCliUrl, 'remote.test')).rejects.toThrow(
+    'Could not reach the remote server',
+  )
   expect(setUri).not.toHaveBeenCalled()
 })

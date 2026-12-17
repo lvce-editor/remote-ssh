@@ -7,26 +7,16 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { RemoteLocation } from '../RemoteSshUri/RemoteSshUri.ts'
-import {
-  manifest as defaultManifest,
-  type ServerManifest,
-  selectRemotePlatform,
-} from '../ServerManifest/ServerManifest.ts'
+import { manifest as defaultManifest, type ServerManifest, selectRemotePlatform } from '../ServerManifest/ServerManifest.ts'
 import * as SshProcessRegistry from '../SshProcessRegistry/SshProcessRegistry.ts'
 
 export const downloadRequiredMarker = '__LVCE_REMOTE_SSH_DOWNLOAD_REQUIRED__'
 export const installedMarker = '__LVCE_REMOTE_SSH_INSTALLED__'
 export const unsupportedMarker = '__LVCE_REMOTE_SSH_UNSUPPORTED__'
 
-const sshExecutable =
-  process.platform === 'win32'
-    ? 'C:\\Windows\\System32\\OpenSSH\\ssh.exe'
-    : '/usr/bin/ssh'
+const sshExecutable = process.platform === 'win32' ? 'C:\\Windows\\System32\\OpenSSH\\ssh.exe' : '/usr/bin/ssh'
 
-const getSshArgs = (
-  location: RemoteLocation,
-  command: string,
-): readonly string[] => {
+const getSshArgs = (location: RemoteLocation, command: string): readonly string[] => {
   const portArgs = location.port ? ['-p', location.port] : []
   return [
     '-T',
@@ -107,8 +97,7 @@ const escapeShell = (value: string): string => {
 
 // cspell:ignore esac userconfig globalconfig
 export const createInstallScript = (manifest: ServerManifest): string => {
-  const forceLocalTransfer =
-    process.env.LVCE_REMOTE_SSH_FORCE_LOCAL_TRANSFER === '1' ? '1' : '0'
+  const forceLocalTransfer = process.env.LVCE_REMOTE_SSH_FORCE_LOCAL_TRANSFER === '1' ? '1' : '0'
   const values = {
     editorVersion: escapeShell(manifest.editorVersion || ''),
     nodeArchitecture: escapeShell(manifest.nodeArchitecture || 'x64'),
@@ -122,9 +111,7 @@ export const createInstallScript = (manifest: ServerManifest): string => {
     serverVersion: escapeShell(manifest.serverVersion),
   }
   const configuredRoot = process.env.LVCE_REMOTE_SSH_REMOTE_ROOT
-  const root = configuredRoot
-    ? escapeShell(configuredRoot)
-    : '"$HOME/.lvce-server"'
+  const root = configuredRoot ? escapeShell(configuredRoot) : '"$HOME/.lvce-server"'
   return `set -eu
 EDITOR_VERSION=${values.editorVersion}
 NODE_ARCHITECTURE=${values.nodeArchitecture}
@@ -377,25 +364,15 @@ printf '${installedMarker}%s\\n' "$SERVER_VERSION"
 `
 }
 
-const downloadFile = async (
-  url: string,
-  destination: string,
-  signal?: AbortSignal,
-): Promise<void> => {
+const downloadFile = async (url: string, destination: string, signal?: AbortSignal): Promise<void> => {
   const response = await fetch(url, { signal })
   if (!response.ok || !response.body) {
     throw new Error(`Failed to download ${url}: HTTP ${response.status}`)
   }
-  await pipeline(
-    Readable.fromWeb(response.body),
-    createWriteStream(destination),
-  )
+  await pipeline(Readable.fromWeb(response.body), createWriteStream(destination))
 }
 
-const verifyFile = async (
-  filePath: string,
-  expected: string,
-): Promise<void> => {
+const verifyFile = async (filePath: string, expected: string): Promise<void> => {
   const hash = createHash('sha256')
   await pipeline(createReadStream(filePath), hash)
   const actual = hash.digest('hex')
@@ -412,27 +389,17 @@ const transferFile = async (
   signal?: AbortSignal,
 ): Promise<void> => {
   const command = createTransferCommand(manifest.serverVersion, fileName)
-  const result = await runSsh(
-    location,
-    command,
-    createReadStream(localPath),
-    signal,
-  )
+  const result = await runSsh(location, command, createReadStream(localPath), signal)
   if (result.code !== 0) {
     throw new Error(result.stderr || `Failed to transfer ${fileName}`)
   }
 }
 
-export const createTransferCommand = (
-  serverVersion: string,
-  fileName: string,
-): string => {
+export const createTransferCommand = (serverVersion: string, fileName: string): string => {
   const version = escapeShell(serverVersion)
   const name = escapeShell(fileName)
   const configuredRoot = process.env.LVCE_REMOTE_SSH_REMOTE_ROOT
-  const root = configuredRoot
-    ? escapeShell(configuredRoot)
-    : '"$HOME/.lvce-server"'
+  const root = configuredRoot ? escapeShell(configuredRoot) : '"$HOME/.lvce-server"'
   return `root=${root}; version=${version}; incoming="$root/incoming/$version"; mkdir -p "$incoming"; chmod 700 "$root" "$root/incoming" "$incoming"; cat > "$incoming"/${name}`
 }
 
@@ -472,38 +439,20 @@ const transferArchives = async (
   }
 }
 
-const detectRemoteManifest = async (
-  location: RemoteLocation,
-  manifest: ServerManifest,
-  signal?: AbortSignal,
-): Promise<ServerManifest> => {
-  const detected = await runSsh(
-    location,
-    '/bin/sh -s',
-    'printf "__LVCE_REMOTE_SSH_PLATFORM__%s:%s\\n" "$(uname -s)" "$(uname -m)"',
-    signal,
-  )
-  const platform = /__LVCE_REMOTE_SSH_PLATFORM__(Linux:\w+)/.exec(
-    detected.stdout,
-  )?.[1]
-  if (!platform || detected.code !== 0)
-    throw new Error('Could not detect a supported Linux remote architecture')
+const detectRemoteManifest = async (location: RemoteLocation, manifest: ServerManifest, signal?: AbortSignal): Promise<ServerManifest> => {
+  const detected = await runSsh(location, '/bin/sh -s', 'printf "__LVCE_REMOTE_SSH_PLATFORM__%s:%s\\n" "$(uname -s)" "$(uname -m)"', signal)
+  const platform = /__LVCE_REMOTE_SSH_PLATFORM__(Linux:\w+)/.exec(detected.stdout)?.[1]
+  if (!platform || detected.code !== 0) throw new Error('Could not detect a supported Linux remote architecture')
   return selectRemotePlatform(manifest, platform)
 }
 
-export const installServer = async (
-  location: RemoteLocation,
-  manifest: ServerManifest = defaultManifest,
-  signal?: AbortSignal,
-): Promise<void> => {
+export const installServer = async (location: RemoteLocation, manifest: ServerManifest = defaultManifest, signal?: AbortSignal): Promise<void> => {
   manifest = await detectRemoteManifest(location, manifest, signal)
   const script = createInstallScript(manifest)
   for (let attempt = 0; attempt < 3; attempt++) {
     const result = await runSsh(location, '/bin/sh -s', script, signal)
     if (result.code === 84 || result.stdout.includes(unsupportedMarker)) {
-      throw new Error(
-        `LVCE Remote SSH Server supports Linux x64 and ARM64 with matching runtime archives: ${result.stdout.trim()}`,
-      )
+      throw new Error(`LVCE Remote SSH Server supports Linux x64 and ARM64 with matching runtime archives: ${result.stdout.trim()}`)
     }
     if (result.code === 0 && result.stdout.includes(installedMarker)) {
       return
@@ -519,9 +468,7 @@ export const installServer = async (
       await transferArchives(location, manifest, required, signal)
       continue
     }
-    throw new Error(
-      result.stderr || result.stdout.trim() || 'Remote SSH server setup failed',
-    )
+    throw new Error(result.stderr || result.stdout.trim() || 'Remote SSH server setup failed')
   }
   throw new Error('Remote SSH server setup did not complete after transfer')
 }

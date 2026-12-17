@@ -1,17 +1,7 @@
 import { fork, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer as createHttpServer, get as getHttp } from 'node:http'
-import {
-  access,
-  chmod,
-  cp,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { access, chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -26,15 +16,8 @@ const currentDir = dirname(fileURLToPath(import.meta.url))
 const e2eRoot = join(currentDir, '..')
 const repositoryRoot = join(e2eRoot, '..', '..')
 const extensionPath = join(e2eRoot, '..', 'extension')
-const testRunnerEntryPath = fileURLToPath(
-  import.meta.resolve('@lvce-editor/test-with-playwright'),
-)
-const testRunnerPath = join(
-  dirname(testRunnerEntryPath),
-  '..',
-  'bin',
-  'test-with-playwright.js',
-)
+const testRunnerEntryPath = fileURLToPath(import.meta.resolve('@lvce-editor/test-with-playwright'))
+const testRunnerPath = join(dirname(testRunnerEntryPath), '..', 'bin', 'test-with-playwright.js')
 
 const sleep = async (milliseconds) => {
   const { promise, resolve } = Promise.withResolvers()
@@ -66,46 +49,26 @@ const runProcessChecked = async (command, args) => {
   return promise
 }
 
-const createRemoteServerArtifacts = async (
-  runtimeRoot,
-  { serverArchiveDelayMs = 0 } = {},
-) => {
+const createRemoteServerArtifacts = async (runtimeRoot, { serverArchiveDelayMs = 0 } = {}) => {
   const artifactsRoot = join(runtimeRoot, 'artifacts')
   const nodeRoot = join(artifactsRoot, 'node-test', 'bin')
   const nodeArchiveName = `node-test-linux-${process.arch}.tar.gz`
   const providedNodeArchivePath = process.env.LVCE_REMOTE_SSH_TEST_NODE_ARCHIVE
-  const nodeArchivePath =
-    providedNodeArchivePath || join(artifactsRoot, nodeArchiveName)
+  const nodeArchivePath = providedNodeArchivePath || join(artifactsRoot, nodeArchiveName)
   const serverArchiveName = `lvce-remote-ssh-server-dev${process.arch === 'arm64' ? '-linux-arm64' : ''}.tar.gz`
   const serverArchivePath = join(repositoryRoot, serverArchiveName)
   const remoteRoot = join(runtimeRoot, 'remote-server')
   const backendScript =
-    process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT ||
-    join(
-      repositoryRoot,
-      'node_modules',
-      '@lvce-editor',
-      'server',
-      'src',
-      'server.js',
-    )
+    process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT || join(repositoryRoot, 'node_modules', '@lvce-editor', 'server', 'src', 'server.js')
   if (!providedNodeArchivePath) {
     await mkdir(nodeRoot, { recursive: true })
     await cp(process.execPath, join(nodeRoot, 'node'))
     await chmod(join(nodeRoot, 'node'), 0o755)
     // Include npm from the test runtime for the exact-version backend install.
-    await cp(
-      join(dirname(process.execPath), '..', 'lib', 'node_modules', 'npm'),
-      join(artifactsRoot, 'node-test', 'lib', 'node_modules', 'npm'),
-      { recursive: true },
-    )
-    await runProcessChecked('tar', [
-      '-czf',
-      nodeArchivePath,
-      '-C',
-      artifactsRoot,
-      'node-test',
-    ])
+    await cp(join(dirname(process.execPath), '..', 'lib', 'node_modules', 'npm'), join(artifactsRoot, 'node-test', 'lib', 'node_modules', 'npm'), {
+      recursive: true,
+    })
+    await runProcessChecked('tar', ['-czf', nodeArchivePath, '-C', artifactsRoot, 'node-test'])
   }
   const archivePaths = new Map([
     [`/${nodeArchiveName}`, nodeArchivePath],
@@ -138,8 +101,7 @@ const createRemoteServerArtifacts = async (
     artifactServer,
     env: {
       LVCE_REMOTE_SSH_NODE_ARM64_ARCHIVE_NAME: nodeArchiveName,
-      LVCE_REMOTE_SSH_NODE_ARM64_ARCHIVE_SHA256:
-        await getSha256(nodeArchivePath),
+      LVCE_REMOTE_SSH_NODE_ARM64_ARCHIVE_SHA256: await getSha256(nodeArchivePath),
       LVCE_REMOTE_SSH_NODE_ARM64_ARCHIVE_URL: `${archiveBaseUrl}/${nodeArchiveName}`,
       LVCE_REMOTE_SSH_NODE_ARCHIVE_NAME: nodeArchiveName,
       LVCE_REMOTE_SSH_NODE_ARCHIVE_SHA256: await getSha256(nodeArchivePath),
@@ -147,12 +109,9 @@ const createRemoteServerArtifacts = async (
       LVCE_REMOTE_SSH_NODE_VERSION: 'test-node',
       LVCE_REMOTE_SSH_FORCE_LOCAL_TRANSFER: '1',
       LVCE_REMOTE_SSH_REMOTE_ROOT: remoteRoot,
-      ...(process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT
-        ? { LVCE_REMOTE_SSH_BACKEND_SCRIPT: backendScript }
-        : {}),
+      ...(process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT ? { LVCE_REMOTE_SSH_BACKEND_SCRIPT: backendScript } : {}),
       LVCE_REMOTE_SSH_ARM64_SERVER_ARCHIVE_NAME: serverArchiveName,
-      LVCE_REMOTE_SSH_ARM64_SERVER_ARCHIVE_SHA256:
-        await getSha256(serverArchivePath),
+      LVCE_REMOTE_SSH_ARM64_SERVER_ARCHIVE_SHA256: await getSha256(serverArchivePath),
       LVCE_REMOTE_SSH_ARM64_SERVER_ARCHIVE_URL: `${archiveBaseUrl}/${serverArchiveName}`,
       LVCE_REMOTE_SSH_SERVER_ARCHIVE_NAME: serverArchiveName,
       LVCE_REMOTE_SSH_SERVER_ARCHIVE_SHA256: await getSha256(serverArchivePath),
@@ -179,12 +138,8 @@ const stopRemoteServer = async (remoteRoot) => {
   }
   try {
     const files = await readdir(join(remoteRoot, 'run'))
-    for (const file of files.filter(
-      (value) => value.startsWith('server-') && value.endsWith('.json'),
-    )) {
-      const state = JSON.parse(
-        await readFile(join(remoteRoot, 'run', file), 'utf8'),
-      )
+    for (const file of files.filter((value) => value.startsWith('server-') && value.endsWith('.json'))) {
+      const state = JSON.parse(await readFile(join(remoteRoot, 'run', file), 'utf8'))
       try {
         process.kill(state.pid, 'SIGTERM')
       } catch {
@@ -239,20 +194,11 @@ const stopProcess = async (child) => {
 }
 
 const runPromptTest = async () => {
-  const child = spawn(
-    process.execPath,
-    [
-      testRunnerPath,
-      `--only-extension=${extensionPath}`,
-      '--test-path=.',
-      ...process.argv.slice(2),
-    ],
-    {
-      cwd: e2eRoot,
-      env: process.env,
-      stdio: 'inherit',
-    },
-  )
+  const child = spawn(process.execPath, [testRunnerPath, `--only-extension=${extensionPath}`, '--test-path=.', ...process.argv.slice(2)], {
+    cwd: e2eRoot,
+    env: process.env,
+    stdio: 'inherit',
+  })
   const { promise, reject, resolve } = Promise.withResolvers()
   child.once('error', reject)
   child.once('close', (exitCode, signal) => {
@@ -269,45 +215,26 @@ const getBuiltinExtensionsPath = async () => {
   if (process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_DIST) {
     return join(process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_DIST, 'extensions')
   }
-  const sharedProcessEntryPath = fileURLToPath(
-    import.meta.resolve('@lvce-editor/shared-process'),
-  )
-  const modulePath = join(
-    dirname(sharedProcessEntryPath),
-    'src',
-    'parts',
-    'BuiltinExtensionsPath',
-    'BuiltinExtensionsPath.js',
-  )
+  const sharedProcessEntryPath = fileURLToPath(import.meta.resolve('@lvce-editor/shared-process'))
+  const modulePath = join(dirname(sharedProcessEntryPath), 'src', 'parts', 'BuiltinExtensionsPath', 'BuiltinExtensionsPath.js')
   const module = await import(pathToFileURL(modulePath).href)
   return module.getBuiltinExtensionsPath()
 }
 
 const prepareExtensions = async (runtimeRoot) => {
   const builtinExtensionsPath = await getBuiltinExtensionsPath()
-  const gitExtensionPath = join(
-    repositoryRoot,
-    '.tmp',
-    'remote-ssh-server',
-    'lvce-server',
-    'extensions',
-    'builtin.git',
-  )
+  const gitExtensionPath = join(repositoryRoot, '.tmp', 'remote-ssh-server', 'lvce-server', 'extensions', 'builtin.git')
   const extensions = [
     { id: 'builtin.remote-ssh', source: extensionPath },
     { id: 'builtin.git', source: gitExtensionPath },
   ]
-  const installedExtensionPaths = extensions.map(({ id }) =>
-    join(builtinExtensionsPath, id),
-  )
+  const installedExtensionPaths = extensions.map(({ id }) => join(builtinExtensionsPath, id))
   let staticConfigContent
   let staticConfigPath
   for (const installedExtensionPath of installedExtensionPaths) {
     try {
       await access(installedExtensionPath)
-      throw new Error(
-        `Refusing to replace existing built-in extension: ${installedExtensionPath}`,
-      )
+      throw new Error(`Refusing to replace existing built-in extension: ${installedExtensionPath}`)
     } catch (error) {
       if (error && error.code !== 'ENOENT') {
         throw error
@@ -319,74 +246,41 @@ const prepareExtensions = async (runtimeRoot) => {
       await cp(source, installedExtensionPaths[index], { recursive: true })
     }
 
-    const frontendConfig = JSON.parse(
-      await readFile(
-        join(builtinExtensionsPath, '..', '..', '..', 'config.json'),
-        'utf8',
-      ),
-    )
+    const frontendConfig = JSON.parse(await readFile(join(builtinExtensionsPath, '..', '..', '..', 'config.json'), 'utf8'))
     const frontendVersion = frontendConfig.version.replace(/^v/, '')
     const installationVersion = `dev-editor-${frontendVersion}`
-    const testExtensionPath = join(
-      runtimeRoot,
-      'static',
-      'test',
-      'extensions',
-      'builtin.remote-ssh',
-    )
-    await writeFile(
-      join(runtimeRoot, 'config.json'),
-      JSON.stringify(frontendConfig),
-    )
+    const testExtensionPath = join(runtimeRoot, 'static', 'test', 'extensions', 'builtin.remote-ssh')
+    await writeFile(join(runtimeRoot, 'config.json'), JSON.stringify(frontendConfig))
     await cp(extensionPath, testExtensionPath, { recursive: true })
     const manifestPath = join(testExtensionPath, 'extension.json')
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-    await writeFile(
-      manifestPath,
-      `${JSON.stringify({ ...manifest, builtin: true }, undefined, 2)}\n`,
-    )
+    await writeFile(manifestPath, `${JSON.stringify({ ...manifest, builtin: true }, undefined, 2)}\n`)
 
     if (!process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_DIST) {
-      staticConfigPath = join(
-        builtinExtensionsPath,
-        '..',
-        '..',
-        '..',
-        'config.json',
-      )
+      staticConfigPath = join(builtinExtensionsPath, '..', '..', '..', 'config.json')
       staticConfigContent = await readFile(staticConfigPath, 'utf8')
       const staticConfig = JSON.parse(staticConfigContent)
       const headerIndex = staticConfig.headers.length
       staticConfig.headers.push({
         'Cache-Control': 'no-store',
-        'Content-Security-Policy':
-          "default-src 'none'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; script-src 'self';",
+        'Content-Security-Policy': "default-src 'none'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; script-src 'self';",
         'Content-Type': 'text/javascript',
         'Cross-Origin-Embedder-Policy': 'require-corp',
         'Cross-Origin-Resource-Policy': 'same-origin',
       })
       const commitHash = basename(dirname(builtinExtensionsPath))
       for (const relativePath of ['builtin.remote-ssh/dist/remoteSshMain.js']) {
-        staticConfig.files[`/${commitHash}/extensions/${relativePath}`] =
-          headerIndex
+        staticConfig.files[`/${commitHash}/extensions/${relativePath}`] = headerIndex
       }
       const localHeaderIndex = staticConfig.headers.length
       staticConfig.headers.push({
         ...staticConfig.headers[headerIndex],
-        'Content-Security-Policy':
-          "default-src 'none'; connect-src 'self'; script-src 'self';",
+        'Content-Security-Policy': "default-src 'none'; connect-src 'self'; script-src 'self';",
       })
-      for (const relativePath of [
-        'builtin.git/dist/gitMain.js',
-        'builtin.git/git-worker/dist/gitWorkerMain.js',
-      ]) {
-        staticConfig.files[`/${commitHash}/extensions/${relativePath}`] =
-          localHeaderIndex
+      for (const relativePath of ['builtin.git/dist/gitMain.js', 'builtin.git/git-worker/dist/gitWorkerMain.js']) {
+        staticConfig.files[`/${commitHash}/extensions/${relativePath}`] = localHeaderIndex
       }
-      await writeFile(
-        staticConfigPath,
-        `${JSON.stringify(staticConfig, undefined, 2)}\n`,
-      )
+      await writeFile(staticConfigPath, `${JSON.stringify(staticConfig, undefined, 2)}\n`)
     }
 
     return {
@@ -425,16 +319,8 @@ const cleanup = async (tasks) => {
 
 const startLvceServer = async ({ env, onlyExtensionPath, port }) => {
   const serverPath = process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_DIST
-    ? process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_SERVER_PATH ||
-      process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT
-    : join(
-        repositoryRoot,
-        'node_modules',
-        '@lvce-editor',
-        'server',
-        'src',
-        'server.js',
-      )
+    ? process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_SERVER_PATH || process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT
+    : join(repositoryRoot, 'node_modules', '@lvce-editor', 'server', 'src', 'server.js')
   const child = fork(serverPath, {
     detached: true,
     env: {
@@ -443,12 +329,7 @@ const startLvceServer = async ({ env, onlyExtensionPath, port }) => {
       ...(process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_DIST
         ? {
             LVCE_STATIC_ROOT:
-              process.env.LVCE_REMOTE_SSH_LOCAL_STATIC_ROOT ||
-              join(
-                process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_DIST,
-                'playground',
-                'static',
-              ),
+              process.env.LVCE_REMOTE_SSH_LOCAL_STATIC_ROOT || join(process.env.LVCE_REMOTE_SSH_LOCAL_LVCE_DIST, 'playground', 'static'),
           }
         : {}),
       ...(onlyExtensionPath ? { ONLY_EXTENSION: onlyExtensionPath } : {}),
@@ -483,18 +364,13 @@ const waitForSavedFile = async (filePath, expectedContent) => {
     }
     await sleep(100)
   }
-  throw new Error(
-    `Expected SSH-backed file content ${JSON.stringify(expectedContent)}, got ${JSON.stringify(actualContent)}`,
-  )
+  throw new Error(`Expected SSH-backed file content ${JSON.stringify(expectedContent)}, got ${JSON.stringify(actualContent)}`)
 }
 
-const promptPlaceholder =
-  'Enter SSH host (for example user@example.com or ssh -p 2222 user@example.com)'
+const promptPlaceholder = 'Enter SSH host (for example user@example.com or ssh -p 2222 user@example.com)'
 
 const openPromptScenario = async (page, port) => {
-  const response = await page.goto(
-    `http://localhost:${port}/tests/remote-ssh.connect.html`,
-  )
+  const response = await page.goto(`http://localhost:${port}/tests/remote-ssh.connect.html`)
   if (!response?.ok()) {
     throw new Error(`Remote SSH test page returned HTTP ${response?.status()}`)
   }
@@ -506,10 +382,7 @@ const openPromptScenario = async (page, port) => {
       .locator('body')
       .innerText()
       .catch(() => '')
-    throw new Error(
-      `Remote SSH prompt did not open at ${page.url()}; page text: ${JSON.stringify(body.slice(0, 4000))}`,
-      { cause: error },
-    )
+    throw new Error(`Remote SSH prompt did not open at ${page.url()}; page text: ${JSON.stringify(body.slice(0, 4000))}`, { cause: error })
   }
   await expect(quickInput).toHaveAttribute('placeholder', promptPlaceholder, {
     timeout: 30_000,
@@ -527,9 +400,7 @@ const openSshOutput = async (page) => {
   }
   await outputTab.click()
   const select = page.locator('[name="output"]')
-  await expect(select.locator('option[value="remote-ssh"]')).toHaveText(
-    'Remote SSH',
-  )
+  await expect(select.locator('option[value="remote-ssh"]')).toHaveText('Remote SSH')
   // Capture only channel selection metadata: no workspace paths or log text.
   await page.evaluate(() => {
     const entries = []
@@ -579,13 +450,7 @@ const openSshOutput = async (page) => {
 // Workspace-scoped channels are hidden after a failed local connection. Inspect
 // the owning extension's persisted diagnostics without forcing its UI visible.
 const getSshOutputLogs = async (page) => {
-  const worker = page
-    .workers()
-    .find((candidate) =>
-      candidate
-        .url()
-        .includes('/extensions/builtin.remote-ssh/dist/remoteSshMain.js'),
-    )
+  const worker = page.workers().find((candidate) => candidate.url().includes('/extensions/builtin.remote-ssh/dist/remoteSshMain.js'))
   expect(worker).toBeDefined()
   return worker.evaluate(async () => {
     const database = await new Promise((resolve) => {
@@ -603,11 +468,7 @@ const getSshOutputLogs = async (page) => {
         request.onsuccess = () => resolve(request.result)
       })
       return chunks
-        .filter(
-          (chunk) =>
-            chunk.channelId === 'remote-ssh' &&
-            chunk.extensionPath === location.pathname,
-        )
+        .filter((chunk) => chunk.channelId === 'remote-ssh' && chunk.extensionPath === location.pathname)
         .map((chunk) => chunk.text)
         .join('')
     } finally {
@@ -616,21 +477,14 @@ const getSshOutputLogs = async (page) => {
   })
 }
 
-const verifyHttpPortForwarding = async (
-  sshServer,
-  remoteArtifacts,
-  homeRoot,
-) => {
+const verifyHttpPortForwarding = async (sshServer, remoteArtifacts, homeRoot) => {
   const getResponseText = (port) =>
     new Promise((resolve, reject) => {
-      const request = getHttp(
-        { agent: false, hostname: '127.0.0.1', port },
-        (response) => {
-          const chunks = []
-          response.on('data', (chunk) => chunks.push(chunk))
-          response.once('end', () => resolve(Buffer.concat(chunks).toString()))
-        },
-      )
+      const request = getHttp({ agent: false, hostname: '127.0.0.1', port }, (response) => {
+        const chunks = []
+        response.on('data', (chunk) => chunks.push(chunk))
+        response.once('end', () => resolve(Buffer.concat(chunks).toString()))
+      })
       request.once('error', reject)
     })
   const firstHttpServer = createHttpServer((_request, response) => {
@@ -639,17 +493,11 @@ const verifyHttpPortForwarding = async (
   const secondHttpServer = createHttpServer((_request, response) => {
     response.end('second-remote-port')
   })
-  const listen = (server) =>
-    new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   await Promise.all([listen(firstHttpServer), listen(secondHttpServer)])
   const firstAddress = firstHttpServer.address()
   const secondAddress = secondHttpServer.address()
-  if (
-    !firstAddress ||
-    typeof firstAddress === 'string' ||
-    !secondAddress ||
-    typeof secondAddress === 'string'
-  ) {
+  if (!firstAddress || typeof firstAddress === 'string' || !secondAddress || typeof secondAddress === 'string') {
     throw new Error('Could not start the Remote SSH forwarding HTTP fixtures')
   }
   const uri = toRemoteSshUri(sshServer.fixture.target)
@@ -663,10 +511,8 @@ const verifyHttpPortForwarding = async (
   Object.assign(process.env, env)
   // Load this second client after its artifact environment is established.
   // It intentionally uses the older development installation, separately from the UI.
-  const { forwardPort, getForwardedPorts, stopForwardPort } =
-    await import('../../node/src/parts/SshTransport/SshTransport.ts')
-  const { dispose: disposeSshProcesses } =
-    await import('../../node/src/parts/SshProcessRegistry/SshProcessRegistry.ts')
+  const { forwardPort, getForwardedPorts, stopForwardPort } = await import('../../node/src/parts/SshTransport/SshTransport.ts')
+  const { dispose: disposeSshProcesses } = await import('../../node/src/parts/SshProcessRegistry/SshProcessRegistry.ts')
   let forwardedPort
   let secondForwardedPort
   try {
@@ -675,40 +521,24 @@ const verifyHttpPortForwarding = async (
     const sharedForward = await forwardPort(otherWorkspace, firstAddress.port)
     expect(sharedForward).toEqual(forwardedPort)
     expect(await getForwardedPorts(location)).toContainEqual(forwardedPort)
-    expect(await getForwardedPorts(otherWorkspace)).toContainEqual(
-      forwardedPort,
-    )
-    expect(await getResponseText(forwardedPort.localPort)).toBe(
-      'first-remote-port',
-    )
-    expect(await getResponseText(secondForwardedPort.localPort)).toBe(
-      'second-remote-port',
-    )
+    expect(await getForwardedPorts(otherWorkspace)).toContainEqual(forwardedPort)
+    expect(await getResponseText(forwardedPort.localPort)).toBe('first-remote-port')
+    expect(await getResponseText(secondForwardedPort.localPort)).toBe('second-remote-port')
     await stopForwardPort(location, firstAddress.port)
     expect(await getForwardedPorts(location)).not.toContainEqual(forwardedPort)
-    expect(await getForwardedPorts(otherWorkspace)).toContainEqual(
-      forwardedPort,
-    )
-    expect(await getResponseText(forwardedPort.localPort)).toBe(
-      'first-remote-port',
-    )
+    expect(await getForwardedPorts(otherWorkspace)).toContainEqual(forwardedPort)
+    expect(await getResponseText(forwardedPort.localPort)).toBe('first-remote-port')
     await stopForwardPort(otherWorkspace, firstAddress.port)
     await expect(getResponseText(forwardedPort.localPort)).rejects.toThrow()
-    expect(await getResponseText(secondForwardedPort.localPort)).toBe(
-      'second-remote-port',
-    )
-    console.log(
-      `PASS remote HTTP port forwarding ${firstAddress.port} -> ${forwardedPort.localPort}`,
-    )
+    expect(await getResponseText(secondForwardedPort.localPort)).toBe('second-remote-port')
+    console.log(`PASS remote HTTP port forwarding ${firstAddress.port} -> ${forwardedPort.localPort}`)
   } finally {
     if (forwardedPort) {
       await stopForwardPort(location, firstAddress.port).catch(() => {})
     }
     await disposeSshProcesses()
     if (secondForwardedPort) {
-      await expect(
-        getResponseText(secondForwardedPort.localPort),
-      ).rejects.toThrow()
+      await expect(getResponseText(secondForwardedPort.localPort)).rejects.toThrow()
     }
     for (const [key, value] of oldEnv) {
       if (value === undefined) {
@@ -717,10 +547,7 @@ const verifyHttpPortForwarding = async (
         process.env[key] = value
       }
     }
-    await Promise.all([
-      closeServer(firstHttpServer),
-      closeServer(secondHttpServer),
-    ])
+    await Promise.all([closeServer(firstHttpServer), closeServer(secondHttpServer)])
   }
 }
 
@@ -746,9 +573,7 @@ const getSshMasterProcesses = async (port) => {
     }
     try {
       const name = await readFile(`/proc/${entry}/comm`, 'utf8')
-      const args = (await readFile(`/proc/${entry}/cmdline`, 'utf8')).split(
-        '\0',
-      )
+      const args = (await readFile(`/proc/${entry}/cmdline`, 'utf8')).split('\0')
       const portIndex = args.indexOf('-p')
       if (
         name.trim() === 'ssh' &&
@@ -782,9 +607,7 @@ const expectAutomaticReconnect = async (page, sshServer, workspacePath) => {
   await expect(async () => {
     const logs = await getSshOutputLogs(page)
     expect(logs).toContain('Lost connection to SSH workspace remote-ssh://')
-    expect(logs).toMatch(
-      /Reconnected to SSH workspace remote-ssh:\/\/\S+ in \d+ ms/,
-    )
+    expect(logs).toMatch(/Reconnected to SSH workspace remote-ssh:\/\/\S+ in \d+ ms/)
   }).toPass({ timeout: 60_000 })
   expect(sshServer.getConnectionCount()).toBeGreaterThan(connectionCount)
   await expect(page.locator('.WorkspaceProgressDialog')).toHaveCount(0)
@@ -799,10 +622,7 @@ const expectAutomaticReconnect = async (page, sshServer, workspacePath) => {
   })
   await page.keyboard.press('Enter')
   await expect(page.locator('.QuickPick')).toHaveCount(0)
-  await expect(page.locator('.Editor')).toContainText(
-    'REMOTE_RECONNECT_SENTINEL',
-    { timeout: 30_000 },
-  )
+  await expect(page.locator('.Editor')).toContainText('REMOTE_RECONNECT_SENTINEL', { timeout: 30_000 })
   console.log('PASS automatic reconnect after the SSH session was killed')
 }
 
@@ -835,9 +655,7 @@ const recordDownloadStatusItems = async (page) => {
 }
 
 const downloadFromExplorer = async (page, label) => {
-  await page
-    .locator(`.TreeItem[aria-label="${label}"]`)
-    .click({ button: 'right' })
+  await page.locator(`.TreeItem[aria-label="${label}"]`).click({ button: 'right' })
   const menuItem = page.locator('.MenuItem').filter({ hasText: /^Download$/ })
   await expect(menuItem).toBeVisible({ timeout: 10_000 })
   await menuItem.click()
@@ -847,15 +665,7 @@ const downloadFromExplorer = async (page, label) => {
 const verifyExplorerDownloads = async (page, downloadDir, initialContent) => {
   await recordDownloadStatusItems(page)
   await downloadFromExplorer(page, 'folder')
-  await expect
-    .poll(
-      () =>
-        readFile(join(downloadDir, 'folder', 'nested.txt'), 'utf8').catch(
-          () => '',
-        ),
-      { timeout: 30_000 },
-    )
-    .toBe('nested')
+  await expect.poll(() => readFile(join(downloadDir, 'folder', 'nested.txt'), 'utf8').catch(() => ''), { timeout: 30_000 }).toBe('nested')
   // Concurrent downloads of the same file keep both copies.
   await downloadFromExplorer(page, 'file.txt')
   await downloadFromExplorer(page, 'file.txt')
@@ -871,18 +681,12 @@ const verifyExplorerDownloads = async (page, downloadDir, initialContent) => {
       })
       .toBe(initialContent)
   }
-  await expect(
-    page.locator('.StatusBarItem').filter({ hasText: 'Downloading:' }),
-  ).toHaveCount(0, { timeout: 10_000 })
-  const seen = await page.evaluate(
-    () => globalThis.__remoteSshDownloadStatusItems,
-  )
+  await expect(page.locator('.StatusBarItem').filter({ hasText: 'Downloading:' })).toHaveCount(0, { timeout: 10_000 })
+  const seen = await page.evaluate(() => globalThis.__remoteSshDownloadStatusItems)
   expect(seen).toContain('Downloading: folder|spinning')
   expect(seen).toContain('Downloading: file.txt|spinning')
   expect(seen.some((entry) => entry.endsWith('|static'))).toBe(false)
-  console.log(
-    'PASS explorer download: spinning status bar item shown and removed',
-  )
+  console.log('PASS explorer download: spinning status bar item shown and removed')
 }
 
 const runRealSshTest = async () => {
@@ -891,33 +695,19 @@ const runRealSshTest = async () => {
     return
   }
 
-  const warmFolders = Array.from(
-    { length: 5 },
-    (_, index) => `warm-${index + 1}`,
-  )
-  const cliWorkspacePath = join(
-    sshServer.fixture.workspacePath,
-    'cli-workspace',
-  )
+  const warmFolders = Array.from({ length: 5 }, (_, index) => `warm-${index + 1}`)
+  const cliWorkspacePath = join(sshServer.fixture.workspacePath, 'cli-workspace')
   await Promise.all([
     ...warmFolders.map(async (folder, index) => {
       const folderPath = join(sshServer.fixture.workspacePath, folder)
       await mkdir(folderPath)
       await writeFile(join(folderPath, `child-${index + 1}.txt`), folder)
     }),
-    mkdir(cliWorkspacePath).then(() =>
-      writeFile(
-        join(cliWorkspacePath, 'opened-by-remote-cli.txt'),
-        'remote cli workspace',
-      ),
-    ),
+    mkdir(cliWorkspacePath).then(() => writeFile(join(cliWorkspacePath, 'opened-by-remote-cli.txt'), 'remote cli workspace')),
   ])
 
-  const runtimeParent =
-    process.env.LVCE_REMOTE_SSH_TEST_RUNTIME_PARENT || tmpdir()
-  const runtimeRoot = await mkdtemp(
-    join(runtimeParent, 'lvce-remote-ssh-runtime-'),
-  )
+  const runtimeParent = process.env.LVCE_REMOTE_SSH_TEST_RUNTIME_PARENT || tmpdir()
+  const runtimeRoot = await mkdtemp(join(runtimeParent, 'lvce-remote-ssh-runtime-'))
   let installationVersion = 'dev'
   let browser
   let page
@@ -947,12 +737,7 @@ const runRealSshTest = async () => {
     const downloadRoot = join(runtimeRoot, 'downloads')
     const sshRoot = join(homeRoot, '.ssh')
     const sshConfigPath = join(sshRoot, 'config')
-    await Promise.all([
-      mkdir(configRoot),
-      mkdir(cacheRoot),
-      mkdir(dataRoot),
-      mkdir(sshRoot, { recursive: true }),
-    ])
+    await Promise.all([mkdir(configRoot), mkdir(cacheRoot), mkdir(dataRoot), mkdir(sshRoot, { recursive: true })])
     await writeFile(
       sshConfigPath,
       [
@@ -991,9 +776,7 @@ const runRealSshTest = async () => {
     })
     page.on('console', (message) => {
       if (message.type() === 'error') {
-        console.error(
-          `[browser:${message.type()}] ${message.text()} ${JSON.stringify(message.location())}`,
-        )
+        console.error(`[browser:${message.type()}] ${message.text()} ${JSON.stringify(message.location())}`)
       }
     })
     page.on('pageerror', (error) => {
@@ -1048,46 +831,35 @@ const runRealSshTest = async () => {
 
     const workspaceProgress = page.locator('.WorkspaceProgressDialog')
     await expect(workspaceProgress).toBeVisible()
-    await expect(page.locator('.WorkspaceProgressStage')).toHaveText(
-      `Installing the LVCE Editor server… (${prepared.installationVersion})`,
-      { timeout: 30_000 },
-    )
+    await expect(page.locator('.WorkspaceProgressStage')).toHaveText(`Installing the LVCE Editor server… (${prepared.installationVersion})`, {
+      timeout: 30_000,
+    })
 
     const remoteFile = page.locator('.TreeItem[aria-label="file.txt"]')
     await expect(remoteFile).toBeVisible({ timeout: 30_000 })
     const connectionCount = sshServer.getConnectionCount()
     const remoteFolder = page.locator('.TreeItem[aria-label="folder"]')
     await remoteFolder.click()
-    await expect(
-      page.locator('.TreeItem[aria-label="nested.txt"]'),
-    ).toBeVisible({
+    await expect(page.locator('.TreeItem[aria-label="nested.txt"]')).toBeVisible({
       timeout: 5_000,
     })
     const folderReadDurations = []
     for (const [index, folder] of warmFolders.entries()) {
       const start = performance.now()
       await page.locator(`.TreeItem[aria-label="${folder}"]`).click()
-      await expect(
-        page.locator(`.TreeItem[aria-label="child-${index + 1}.txt"]`),
-      ).toBeVisible({ timeout: 1_000 })
+      await expect(page.locator(`.TreeItem[aria-label="child-${index + 1}.txt"]`)).toBeVisible({ timeout: 1_000 })
       folderReadDurations.push(performance.now() - start)
     }
     const sortedDurations = folderReadDurations.toSorted((a, b) => a - b)
     const median = sortedDurations[Math.floor(sortedDurations.length / 2)]
     const p95 = sortedDurations[Math.ceil(sortedDurations.length * 0.95) - 1]
-    console.log(
-      `Warm remote folder expansion: median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`,
-    )
+    console.log(`Warm remote folder expansion: median ${median.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`)
     expect(median).toBeLessThanOrEqual(500)
     expect(p95).toBeLessThanOrEqual(1_000)
     expect(sshServer.getConnectionCount()).toBe(connectionCount)
     expect(sshServer.getOutput()).not.toContain('python')
     expect(getArtifactRequestCount()).toBe(2)
-    await verifyExplorerDownloads(
-      page,
-      downloadRoot,
-      sshServer.fixture.initialContent,
-    )
+    await verifyExplorerDownloads(page, downloadRoot, sshServer.fixture.initialContent)
     expect(sshServer.getConnectionCount()).toBe(connectionCount)
     for (let attempt = 0; attempt < 2; attempt++) {
       await page.keyboard.press('Control+p')
@@ -1097,9 +869,7 @@ const runRealSshTest = async () => {
       await expect(page.locator('.QuickPick')).toContainText('file.txt')
       await page.keyboard.press('Enter')
       await expect(page.locator('.QuickPick')).toHaveCount(0)
-      await expect(page.locator('.Editor')).toContainText(
-        sshServer.fixture.initialContent,
-      )
+      await expect(page.locator('.Editor')).toContainText(sshServer.fixture.initialContent)
     }
     const editor = page.locator('.Editor')
     await expect(editor).toContainText(sshServer.fixture.initialContent, {
@@ -1110,11 +880,7 @@ const runRealSshTest = async () => {
     await editorInput.focus()
     await expect(editorInput).toBeFocused()
     await editorInput.press('Control+End')
-    await page.keyboard.type(
-      sshServer.fixture.updatedContent.slice(
-        sshServer.fixture.initialContent.length,
-      ),
-    )
+    await page.keyboard.type(sshServer.fixture.updatedContent.slice(sshServer.fixture.initialContent.length))
     await expect(editor).toContainText(sshServer.fixture.updatedContent, {
       timeout: 30_000,
     })
@@ -1132,47 +898,29 @@ const runRealSshTest = async () => {
       await terminal.click()
       await expect(terminalInput).toBeFocused({ timeout: 1_000 })
     }).toPass({ timeout: 10_000 })
-    await terminalInput.pressSequentially(
-      'pwd; printf "REMOTE_TERMINAL_SENTINEL:%s\\n" "$LVCE_REMOTE_SSH_E2E_MARKER"',
-      { delay: 20 },
-    )
+    await terminalInput.pressSequentially('pwd; printf "REMOTE_TERMINAL_SENTINEL:%s\\n" "$LVCE_REMOTE_SSH_E2E_MARKER"', { delay: 20 })
     await page.keyboard.press('Enter')
-    await expect(terminal).toContainText(
-      `REMOTE_TERMINAL_SENTINEL:${sshServer.fixture.remoteTerminalMarker}`,
-      { timeout: 30_000 },
-    )
+    await expect(terminal).toContainText(`REMOTE_TERMINAL_SENTINEL:${sshServer.fixture.remoteTerminalMarker}`, { timeout: 30_000 })
     await expect(terminal).toContainText(sshServer.fixture.workspacePath, {
       timeout: 30_000,
     })
     await terminalInput.pressSequentially('command -v lvce', { delay: 20 })
     await page.keyboard.press('Enter')
-    await expect(terminal).toContainText(
-      `/bin/${prepared.installationVersion}/lvce`,
-      { timeout: 30_000 },
-    )
-    await terminalInput.pressSequentially(
-      `printf 'REMOTE_CLI_VERSION:'; lvce -v`,
-      { delay: 20 },
-    )
+    await expect(terminal).toContainText(`/bin/${prepared.installationVersion}/lvce`, { timeout: 30_000 })
+    await terminalInput.pressSequentially(`printf 'REMOTE_CLI_VERSION:'; lvce -v`, { delay: 20 })
     await page.keyboard.press('Enter')
-    await expect(terminal).toContainText(
-      `REMOTE_CLI_VERSION:${prepared.frontendVersion}`,
-      {
-        timeout: 30_000,
-      },
-    )
+    await expect(terminal).toContainText(`REMOTE_CLI_VERSION:${prepared.frontendVersion}`, {
+      timeout: 30_000,
+    })
 
     await page.keyboard.press('Control+Shift+F')
     const search = page.locator('.Search')
     await expect(search).toBeVisible({ timeout: 30_000 })
     const searchInput = search.locator('textarea[name="SearchValue"]')
     await searchInput.fill('REMOTE_SEARCH_SENTINEL')
-    await expect(search.locator('[role="status"]')).toHaveText(
-      '1 result in 1 file',
-      {
-        timeout: 30_000,
-      },
-    )
+    await expect(search.locator('[role="status"]')).toHaveText('1 result in 1 file', {
+      timeout: 30_000,
+    })
     await expect(search).toContainText('search.txt')
     await expect(search).not.toContainText('ignored.txt')
 
@@ -1180,9 +928,7 @@ const runRealSshTest = async () => {
     const sourceControl = page.locator('.SourceControl')
     await expect(sourceControl).toBeVisible({ timeout: 30_000 })
     await expect(sourceControl).toContainText('file.txt', { timeout: 30_000 })
-    await expect(
-      page.getByRole('button', { exact: true, name: 'main' }),
-    ).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('button', { exact: true, name: 'main' })).toBeVisible({ timeout: 30_000 })
 
     const gitScenario = process.env.LVCE_REMOTE_SSH_TEST_GIT_SCENARIO
     if (gitScenario) {
@@ -1192,38 +938,19 @@ const runRealSshTest = async () => {
 
     await verifyHttpPortForwarding(sshServer, remoteArtifacts, homeRoot)
     const installedBackend = JSON.parse(
-      await readFile(
-        join(
-          remoteRoot,
-          'servers',
-          prepared.installationVersion,
-          'lvce-server/node_modules/@lvce-editor/server/package.json',
-        ),
-        'utf8',
-      ),
+      await readFile(join(remoteRoot, 'servers', prepared.installationVersion, 'lvce-server/node_modules/@lvce-editor/server/package.json'), 'utf8'),
     )
     expect(installedBackend.version).toBe(prepared.frontendVersion)
     // The forwarding client still uses the older bootstrap installation.
-    await access(
-      join(remoteRoot, 'servers', 'dev', 'lvce-remote-ssh-server.mjs'),
-    )
+    await access(join(remoteRoot, 'servers', 'dev', 'lvce-remote-ssh-server.mjs'))
 
-    const localServiceSockets = socketUrls.filter((url) =>
-      ['/websocket/shared-process', '/websocket/file-system-process'].includes(
-        url.pathname,
-      ),
-    )
+    const localServiceSockets = socketUrls.filter((url) => ['/websocket/shared-process', '/websocket/file-system-process'].includes(url.pathname))
     expect(localServiceSockets.length).toBeGreaterThan(0)
     for (const url of localServiceSockets) {
       expect(url.port).toBe(String(port))
     }
     for (const type of ['terminal-process', 'extension-node-process']) {
-      expect(
-        socketUrls.some(
-          (url) =>
-            url.pathname === `/websocket/${type}` && url.port !== String(port),
-        ),
-      ).toBe(true)
+      expect(socketUrls.some((url) => url.pathname === `/websocket/${type}` && url.port !== String(port))).toBe(true)
     }
 
     const pageCount = page.context().pages().length
@@ -1234,69 +961,42 @@ const runRealSshTest = async () => {
       await terminal.click()
       await expect(terminalInput).toBeFocused({ timeout: 1_000 })
     }).toPass({ timeout: 10_000 })
-    await terminalInput.pressSequentially(
-      `lvce ${cliWorkspacePath}; printf 'REMOTE_CLI_EXIT:%s\\n' "$?"`,
-      {
-        delay: 20,
-      },
-    )
+    await terminalInput.pressSequentially(`lvce ${cliWorkspacePath}; printf 'REMOTE_CLI_EXIT:%s\\n' "$?"`, {
+      delay: 20,
+    })
     await page.keyboard.press('Enter')
-    await expect(
-      page.locator('.TreeItem[aria-label="opened-by-remote-cli.txt"]'),
-    ).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.TreeItem[aria-label="opened-by-remote-cli.txt"]')).toBeVisible({ timeout: 30_000 })
     await page.locator('.PanelTab[name="Terminals"]').click()
     // Switching workspaces retires the terminal that initiated the request.
     // Verify the installed launcher's exit status independently of that shell.
-    await runProcessChecked(
-      join(remoteRoot, 'bin', prepared.installationVersion, 'lvce'),
-      [cliWorkspacePath],
-    )
+    await runProcessChecked(join(remoteRoot, 'bin', prepared.installationVersion, 'lvce'), [cliWorkspacePath])
     const switchOutput = await openSshOutput(page)
     const cliWorkspaceUri = new URL(toRemoteSshUri(sshServer.fixture.target))
     cliWorkspaceUri.pathname = cliWorkspacePath
-    await expect(switchOutput).toContainText(
-      `Switching SSH workspace to ${cliWorkspaceUri.href}`,
-    )
+    await expect(switchOutput).toContainText(`Switching SSH workspace to ${cliWorkspaceUri.href}`)
     expect(page.context().pages()).toHaveLength(pageCount)
     const reconnectDownloads = getArtifactRequestCount()
     await page.reload()
     const reconnectInput = page.locator('.QuickPick input')
     await expect(reconnectInput).toBeVisible({ timeout: 30_000 })
-    await expect(reconnectInput).toHaveAttribute(
-      'placeholder',
-      promptPlaceholder,
-    )
+    await expect(reconnectInput).toHaveAttribute('placeholder', promptPlaceholder)
     await expectConfiguredHosts(page, ['work', 'staging'])
     const reconnectTarget = new URL(toRemoteSshUri(sshServer.fixture.target))
     reconnectTarget.protocol = 'ssh:'
     reconnectTarget.pathname = cliWorkspacePath
     await reconnectInput.fill(reconnectTarget.href)
     await page.keyboard.press('Enter')
-    await expect(
-      page.locator('.TreeItem[aria-label="opened-by-remote-cli.txt"]'),
-    ).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.TreeItem[aria-label="opened-by-remote-cli.txt"]')).toBeVisible({ timeout: 30_000 })
     expect(getArtifactRequestCount()).toBe(reconnectDownloads)
     const connectionOutput = await openSshOutput(page)
-    await expect(connectionOutput).toContainText(
-      /(?:Connecting to SSH host|Restoring SSH connection to) remote-ssh:\/\//,
-    )
-    await expect(connectionOutput).toContainText(
-      'Opening SSH workspace remote-ssh://',
-    )
-    await expect(connectionOutput).toContainText(
-      /Connected to SSH workspace remote-ssh:\/\/\S+ in \d+ ms/,
-    )
+    await expect(connectionOutput).toContainText(/(?:Connecting to SSH host|Restoring SSH connection to) remote-ssh:\/\//)
+    await expect(connectionOutput).toContainText('Opening SSH workspace remote-ssh://')
+    await expect(connectionOutput).toContainText(/Connected to SSH workspace remote-ssh:\/\/\S+ in \d+ ms/)
     const logs = await connectionOutput.innerText()
-    expect(
-      logs.search(/Connecting to SSH host|Restoring SSH connection to/),
-    ).toBeLessThan(logs.indexOf('Opening SSH workspace'))
-    expect(logs.indexOf('Opening SSH workspace')).toBeLessThan(
-      logs.indexOf('Connected to SSH workspace'),
-    )
+    expect(logs.search(/Connecting to SSH host|Restoring SSH connection to/)).toBeLessThan(logs.indexOf('Opening SSH workspace'))
+    expect(logs.indexOf('Opening SSH workspace')).toBeLessThan(logs.indexOf('Connected to SSH workspace'))
     expect(logs).not.toContain('token=')
-    console.log(
-      'PASS live SSH output channel: progress and connection duration',
-    )
+    console.log('PASS live SSH output channel: progress and connection duration')
     await expectAutomaticReconnect(page, sshServer, cliWorkspacePath)
     // The error fixture writes a file at remoteRoot to simulate a blocked
     // install, so clear the successful server installation before running it.
@@ -1308,27 +1008,17 @@ const runRealSshTest = async () => {
         const input = await openPromptScenario(page, port)
         await input.fill(target)
         await page.keyboard.press('Enter')
-        const notification = page
-          .locator('.NotificationMessage')
-          .filter({ hasText: 'Failed to connect to SSH target:' })
-          .first()
+        const notification = page.locator('.NotificationMessage').filter({ hasText: 'Failed to connect to SSH target:' }).first()
         await expect(notification).toBeVisible({ timeout: 45_000 })
         await expect(notification).toContainText(detail)
         await expect(notification).toContainText(code)
-        await expect(
-          page.locator('.TreeItem[aria-label="file.txt"]'),
-        ).toHaveCount(0)
+        await expect(page.locator('.TreeItem[aria-label="file.txt"]')).toHaveCount(0)
         const outputTab = page.locator('.PanelTab[name="Output"]')
-        if (!(await outputTab.isVisible()))
-          await page.keyboard.press('Control+Backquote')
+        if (!(await outputTab.isVisible())) await page.keyboard.press('Control+Backquote')
         await outputTab.click()
         const select = page.locator('[name="output"]')
-        await expect(select.locator('option').first()).toHaveText(
-          'Main Process',
-        )
-        await expect(select.locator('option[value="remote-ssh"]')).toHaveCount(
-          0,
-        )
+        await expect(select.locator('option').first()).toHaveText('Main Process')
+        await expect(select.locator('option[value="remote-ssh"]')).toHaveCount(0)
         await expect(async () => {
           const logs = await getSshOutputLogs(page)
           expect(logs).toContain('ERROR: Failed to connect to SSH target:')
@@ -1340,9 +1030,7 @@ const runRealSshTest = async () => {
       },
       prepared.installationVersion,
     )
-    console.log(
-      `PASS exact backend ${prepared.frontendVersion}, terminal CLI, and equal-version reconnect`,
-    )
+    console.log(`PASS exact backend ${prepared.frontendVersion}, terminal CLI, and equal-version reconnect`)
   } catch (error) {
     if (page) {
       await page
@@ -1360,10 +1048,7 @@ const runRealSshTest = async () => {
       console.error('Workspace URL:', page.url())
     }
     if (remoteRoot) {
-      const serverLog = await readFile(
-        join(remoteRoot, 'run', `server-${installationVersion}.log`),
-        'utf8',
-      ).catch(() => '')
+      const serverLog = await readFile(join(remoteRoot, 'run', `server-${installationVersion}.log`), 'utf8').catch(() => '')
       console.error(`Remote server log:\n${serverLog}`)
     }
     console.error(`SSH server log:\n${sshServer.getOutput()}`)
