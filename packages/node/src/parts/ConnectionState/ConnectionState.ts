@@ -1,8 +1,4 @@
-export type ConnectionStatus =
-  | 'connected'
-  | 'disconnected'
-  | 'disposed'
-  | 'reconnecting'
+export type ConnectionStatus = 'connected' | 'disconnected' | 'disposed' | 'reconnecting'
 
 export interface ConnectionState {
   readonly attempt: number
@@ -45,10 +41,7 @@ const notify = (identity: string, state: ConnectionState): void => {
   }
 }
 
-export const set = (
-  identity: string,
-  update: ConnectionStateUpdate,
-): ConnectionState => {
+export const set = (identity: string, update: ConnectionStateUpdate): ConnectionState => {
   const state: ConnectionState = {
     attempt: update.attempt ?? 0,
     error: update.error ?? '',
@@ -63,10 +56,7 @@ export const set = (
 
 // Long poll: resolves with the current state as soon as it differs from the
 // version the caller has already observed.
-export const waitForChange = (
-  identity: string,
-  version: number,
-): Promise<ConnectionState> => {
+export const waitForChange = (identity: string, version: number): Promise<ConnectionState> => {
   const state = get(identity)
   if (state.version !== version) {
     return Promise.resolve(state)

@@ -4,10 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import type { InvokeBackend } from '../src/parts/SshTransport/SshTransport.ts'
-import {
-  download,
-  getDownloadDir,
-} from '../src/parts/SshDownload/SshDownload.ts'
+import { download, getDownloadDir } from '../src/parts/SshDownload/SshDownload.ts'
 
 const Directory = 3
 const File = 7
@@ -20,20 +17,13 @@ type RemoteEntry =
   | { readonly target: string; readonly type: typeof Symlink }
   | { readonly type: typeof Directory }
 
-const createRemote = (
-  entries: Record<string, RemoteEntry>,
-): { readonly calls: string[]; readonly invokeBackend: InvokeBackend } => {
+const createRemote = (entries: Record<string, RemoteEntry>): { readonly calls: string[]; readonly invokeBackend: InvokeBackend } => {
   const calls: string[] = []
   const resolve = (remotePath: string): RemoteEntry | undefined => {
     const entry = entries[remotePath]
     return entry?.type === Symlink ? resolve(entry.target) : entry
   }
-  const invokeBackend: InvokeBackend = async (
-    location,
-    type,
-    method,
-    ...params
-  ) => {
+  const invokeBackend: InvokeBackend = async (location, type, method, ...params) => {
     strictEqual(location.target, 'example.com')
     strictEqual(type, 'file-system-process')
     const remotePath = decodeURIComponent(new URL(String(params[0])).pathname)
@@ -48,12 +38,7 @@ const createRemote = (
       case 'FileSystem.readDirWithFileTypes': {
         const prefix = remotePath === '/' ? '/' : `${remotePath}/`
         return Object.entries(entries)
-          .filter(
-            ([candidate]) =>
-              candidate.startsWith(prefix) &&
-              candidate !== remotePath &&
-              !candidate.slice(prefix.length).includes('/'),
-          )
+          .filter(([candidate]) => candidate.startsWith(prefix) && candidate !== remotePath && !candidate.slice(prefix.length).includes('/'))
           .map(([candidate, child]) => ({
             name: candidate.slice(prefix.length),
             type: child.type,
@@ -72,9 +57,7 @@ const createRemote = (
   return { calls, invokeBackend }
 }
 
-const withDownloadDir = async (
-  fn: (downloadDir: string) => Promise<void>,
-): Promise<void> => {
+const withDownloadDir = async (fn: (downloadDir: string) => Promise<void>): Promise<void> => {
   const root = await mkdtemp(path.join(tmpdir(), 'remote-ssh-download-'))
   try {
     await fn(path.join(root, 'Downloads'))
@@ -84,14 +67,8 @@ const withDownloadDir = async (
 }
 
 void test('uses the XDG download folder or ~/Downloads', () => {
-  strictEqual(
-    getDownloadDir({ XDG_DOWNLOAD_DIR: '/data/downloads' }, '/home/user'),
-    '/data/downloads',
-  )
-  strictEqual(
-    getDownloadDir({}, '/home/user'),
-    path.join('/home/user', 'Downloads'),
-  )
+  strictEqual(getDownloadDir({ XDG_DOWNLOAD_DIR: '/data/downloads' }, '/home/user'), '/data/downloads')
+  strictEqual(getDownloadDir({}, '/home/user'), path.join('/home/user', 'Downloads'))
 })
 
 void test('downloads a remote file', async () => {
@@ -100,10 +77,7 @@ void test('downloads a remote file', async () => {
       '/home/user/report.txt': { content: 'remote report', type: File },
     })
 
-    const result = await download(
-      'remote-ssh://example.com/home/user/report.txt',
-      { downloadDir, invokeBackend },
-    )
+    const result = await download('remote-ssh://example.com/home/user/report.txt', { downloadDir, invokeBackend })
 
     strictEqual(result, path.join(downloadDir, 'report.txt'))
     strictEqual(await readFile(result, 'utf8'), 'remote report')
@@ -118,22 +92,13 @@ void test('never overwrites an existing local download', async () => {
     })
     const options = { downloadDir, invokeBackend }
     await download('remote-ssh://example.com/home/user/report.txt', options)
-    const second = await download(
-      'remote-ssh://example.com/home/user/report.txt',
-      options,
-    )
+    const second = await download('remote-ssh://example.com/home/user/report.txt', options)
     await download('remote-ssh://example.com/home/user/videos', options)
-    const secondFolder = await download(
-      'remote-ssh://example.com/home/user/videos',
-      options,
-    )
+    const secondFolder = await download('remote-ssh://example.com/home/user/videos', options)
 
     strictEqual(second, path.join(downloadDir, 'report (1).txt'))
     strictEqual(secondFolder, path.join(downloadDir, 'videos (1)'))
-    deepStrictEqual(
-      new Set(await readdir(downloadDir)),
-      new Set(['report (1).txt', 'report.txt', 'videos', 'videos (1)']),
-    )
+    deepStrictEqual(new Set(await readdir(downloadDir)), new Set(['report (1).txt', 'report.txt', 'videos', 'videos (1)']))
   })
 })
 
@@ -156,15 +121,9 @@ void test('downloads a folder recursively, following file links only', async () 
     })
 
     strictEqual(result, path.join(downloadDir, 'app'))
-    deepStrictEqual(
-      new Set(await readdir(result)),
-      new Set(['a.txt', 'link-to-a', 'nested']),
-    )
+    deepStrictEqual(new Set(await readdir(result)), new Set(['a.txt', 'link-to-a', 'nested']))
     strictEqual(await readFile(path.join(result, 'link-to-a'), 'utf8'), 'a')
-    strictEqual(
-      await readFile(path.join(result, 'nested', 'b.txt'), 'utf8'),
-      'b',
-    )
+    strictEqual(await readFile(path.join(result, 'nested', 'b.txt'), 'utf8'), 'b')
     strictEqual(
       calls.some((call) => call.endsWith('/fifo') && !call.includes('stat')),
       false,
@@ -180,12 +139,7 @@ void test('removes a partial folder download when it fails', async () => {
       '/srv/app/a.txt': { content: 'a', type: File },
       '/srv/app/b.txt': { content: 'b', type: File },
     })
-    const invokeBackend: InvokeBackend = async (
-      location,
-      type,
-      method,
-      uri,
-    ) => {
+    const invokeBackend: InvokeBackend = async (location, type, method, uri) => {
       if (method === 'FileSystem.readFile' && String(uri).endsWith('b.txt')) {
         throw new Error('connection lost')
       }

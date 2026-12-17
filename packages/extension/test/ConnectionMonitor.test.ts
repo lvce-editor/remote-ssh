@@ -184,9 +184,7 @@ test('ignores states that arrive after the workspace stopped watching', async ()
 })
 
 test('validates connection states', () => {
-  expect(() => parseState(undefined)).toThrow(
-    'Remote SSH returned an invalid connection state',
-  )
+  expect(() => parseState(undefined)).toThrow('Remote SSH returned an invalid connection state')
   expect(parseState({ status: 'connected', version: 2 })).toEqual({
     attempt: 0,
     error: '',

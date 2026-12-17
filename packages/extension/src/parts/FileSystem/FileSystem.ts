@@ -1,24 +1,15 @@
-import {
-  getPreference,
-  type FileSystemDirent,
-  type FileSystemProvider,
-} from '@lvce-editor/api'
+import { getPreference, type FileSystemDirent, type FileSystemProvider } from '@lvce-editor/api'
 import * as OutputChannel from '../OutputChannel/OutputChannel.ts'
 import * as Rpc from '../Rpc/Rpc.ts'
 
 // cspell:ignore apng jfif
 
-export type Invoke = (
-  method: string,
-  ...params: readonly unknown[]
-) => Promise<unknown>
+export type Invoke = (method: string, ...params: readonly unknown[]) => Promise<unknown>
 
 export interface RemoteFileSystem extends FileSystemProvider {
   readonly getDirectoryVersion: (uri: string) => Promise<string | null>
   readonly mkdir: (uri: string) => Promise<void>
-  readonly readDirWithFileTypes: (
-    uri: string,
-  ) => Promise<readonly FileSystemDirent[]>
+  readonly readDirWithFileTypes: (uri: string) => Promise<readonly FileSystemDirent[]>
   readonly readFile: (uri: string) => Promise<Blob>
   readonly remove: (uri: string) => Promise<void>
   readonly rename: (oldUri: string, newUri: string) => Promise<void>
@@ -46,12 +37,7 @@ const getPath = (uri: string): string => {
   }
 }
 
-const readWithVerboseLog = async <T>(
-  kind: 'file' | 'folder',
-  uri: string,
-  read: () => Promise<T>,
-  dependencies: ReadLogDependencies,
-): Promise<T> => {
+const readWithVerboseLog = async <T>(kind: 'file' | 'folder', uri: string, read: () => Promise<T>, dependencies: ReadLogDependencies): Promise<T> => {
   const start = dependencies.now()
   let failed = false
   try {
@@ -63,9 +49,7 @@ const readWithVerboseLog = async <T>(
     try {
       if ((await dependencies.getLogLevel()) === 'verbose') {
         const elapsed = Math.max(0, dependencies.now() - start)
-        await dependencies.log(
-          `Read ${kind} ${getPath(uri)} ${failed ? 'failed' : 'completed'} in ${elapsed.toFixed(1)} ms`,
-        )
+        await dependencies.log(`Read ${kind} ${getPath(uri)} ${failed ? 'failed' : 'completed'} in ${elapsed.toFixed(1)} ms`)
       }
     } catch {
       // Configuration and output-channel errors must not affect file reads.
@@ -74,10 +58,7 @@ const readWithVerboseLog = async <T>(
 }
 
 const decodeBase64 = (value: string): ArrayBuffer => {
-  const bytes = Uint8Array.from(
-    atob(value),
-    (character) => character.codePointAt(0) || 0,
-  )
+  const bytes = Uint8Array.from(atob(value), (character) => character.codePointAt(0) || 0)
   return bytes.buffer
 }
 
@@ -141,11 +122,7 @@ export const createRemoteFileSystem = ({
       return readWithVerboseLog(
         'folder',
         uri,
-        async () =>
-          (await invoke(
-            'SshFileSystem.readDirWithFileTypes',
-            uri,
-          )) as readonly FileSystemDirent[],
+        async () => (await invoke('SshFileSystem.readDirWithFileTypes', uri)) as readonly FileSystemDirent[],
         readLogDependencies,
       )
     },

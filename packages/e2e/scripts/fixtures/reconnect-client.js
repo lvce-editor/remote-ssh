@@ -1,14 +1,6 @@
 import { notStrictEqual, strictEqual } from 'node:assert/strict'
-import {
-  connect,
-  readFile,
-  writeFile,
-} from '../../../node/src/parts/SshFileSystem/SshFileSystem.ts'
-import {
-  connectWorkspaceBackend,
-  dispose,
-  waitForConnectionState,
-} from '../../../node/src/parts/SshTransport/SshTransport.ts'
+import { connect, readFile, writeFile } from '../../../node/src/parts/SshFileSystem/SshFileSystem.ts'
+import { connectWorkspaceBackend, dispose, waitForConnectionState } from '../../../node/src/parts/SshTransport/SshTransport.ts'
 import { parse } from '../../../node/src/parts/RemoteSshUri/RemoteSshUri.ts'
 import * as SshProcessRegistry from '../../../node/src/parts/SshProcessRegistry/SshProcessRegistry.ts'
 

@@ -1,19 +1,9 @@
 import { afterEach, expect, jest, test } from '@jest/globals'
-import {
-  bridge,
-  dispose,
-  disposeWorkspace,
-  getTerminalMessage,
-  validateWatcherMessage,
-} from '../src/parts/ProcessConnection/ProcessConnection.ts'
+import { bridge, dispose, disposeWorkspace, getTerminalMessage, validateWatcherMessage } from '../src/parts/ProcessConnection/ProcessConnection.ts'
 
 const once = (port: MessagePort, name: string): Promise<readonly unknown[]> =>
   new Promise((resolve) => {
-    port.addEventListener(
-      name,
-      (event) => resolve([(event as MessageEvent).data]),
-      { once: true },
-    )
+    port.addEventListener(name, (event) => resolve([(event as MessageEvent).data]), { once: true })
     port.start()
   })
 
@@ -48,18 +38,14 @@ test('queues port messages until open and relays the remote handshake and respon
     barrier.port2.postMessage(null)
     await queued
     expect(socket.send).not.toHaveBeenCalled()
-    const sent = new Promise<void>((resolve) =>
-      socket.send.mockImplementation(() => resolve()),
-    )
+    const sent = new Promise<void>((resolve) => socket.send.mockImplementation(() => resolve()))
     socket.onopen?.()
     await opened
     await sent
     expect(socket.send).toHaveBeenCalledWith('{"id":1,"method":"Git.status"}')
     const response = once(port2, 'message')
     socket.onmessage?.({ data: '{"id":1,"result":["changed.txt"]}' })
-    await expect(response).resolves.toEqual([
-      { id: 1, result: ['changed.txt'] },
-    ])
+    await expect(response).resolves.toEqual([{ id: 1, result: ['changed.txt'] }])
   } finally {
     barrier.port1.close()
     barrier.port2.close()
@@ -120,18 +106,8 @@ test('workspace disposal closes only process bridges owned by that workspace', a
   const firstSocket = createSocket()
   const secondSocket = createSocket()
   const uri = 'remote-ssh://user@host/work'
-  const firstOpened = bridge(
-    first.port1,
-    firstSocket as unknown as WebSocket,
-    undefined,
-    uri,
-  )
-  const secondOpened = bridge(
-    second.port1,
-    secondSocket as unknown as WebSocket,
-    undefined,
-    'remote-ssh://user@other/work',
-  )
+  const firstOpened = bridge(first.port1, firstSocket as unknown as WebSocket, undefined, uri)
+  const secondOpened = bridge(second.port1, secondSocket as unknown as WebSocket, undefined, 'remote-ssh://user@other/work')
   firstSocket.onopen?.()
   secondSocket.onopen?.()
   await Promise.all([firstOpened, secondOpened])
@@ -153,15 +129,11 @@ test('terminal requests use a decoded directory on the connected host', () => {
     ...message,
     params: [12, '/work/my folder', 'bash', []],
   })
-  expect(() => getTerminalMessage(message, 'remote-ssh://other/work')).toThrow(
-    'different workspace host',
-  )
-  expect(
-    getTerminalMessage(
-      { method: 'Terminal.write', params: [12, 'remote-ssh://literal'] },
-      'remote-ssh://user@host/work',
-    ),
-  ).toEqual({ method: 'Terminal.write', params: [12, 'remote-ssh://literal'] })
+  expect(() => getTerminalMessage(message, 'remote-ssh://other/work')).toThrow('different workspace host')
+  expect(getTerminalMessage({ method: 'Terminal.write', params: [12, 'remote-ssh://literal'] }, 'remote-ssh://user@host/work')).toEqual({
+    method: 'Terminal.write',
+    params: [12, 'remote-ssh://literal'],
+  })
 })
 
 test('the SSH file watcher connection only allows watch requests', () => {
@@ -171,7 +143,7 @@ test('the SSH file watcher connection only allows watch requests', () => {
     params: [1, { roots: ['file:///work'] }],
   }
   expect(validateWatcherMessage(request)).toBe(request)
-  expect(() =>
-    validateWatcherMessage({ ...request, method: 'FileSystem.readFile' }),
-  ).toThrow('Unsupported request on the SSH file watcher connection')
+  expect(() => validateWatcherMessage({ ...request, method: 'FileSystem.readFile' })).toThrow(
+    'Unsupported request on the SSH file watcher connection',
+  )
 })

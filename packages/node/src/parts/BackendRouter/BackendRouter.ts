@@ -31,11 +31,7 @@ export const create = async (
   server.on('connection', track)
   server.on('upgrade', (incoming, socket, head) => {
     const url = new URL(incoming.url || '/', 'http://127.0.0.1')
-    if (
-      signal.aborted ||
-      url.searchParams.get('token') !== token ||
-      !/^\/websocket\/[a-z-]+$/.test(url.pathname)
-    ) {
+    if (signal.aborted || url.searchParams.get('token') !== token || !/^\/websocket\/[a-z-]+$/.test(url.pathname)) {
       socket.destroy()
       return
     }
@@ -89,8 +85,7 @@ export const create = async (
     })
     signal.throwIfAborted()
     const address = server.address()
-    if (!address || typeof address === 'string')
-      throw new Error('Router unavailable')
+    if (!address || typeof address === 'string') throw new Error('Router unavailable')
     return {
       backend: { token, url: `ws://127.0.0.1:${address.port}` },
       setBackend: (backend): void => {

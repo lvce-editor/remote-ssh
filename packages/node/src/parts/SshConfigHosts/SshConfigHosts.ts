@@ -43,11 +43,7 @@ const isLiteralHost = (host: string): boolean => {
   return host.length > 0 && !/[\s!*?]/.test(host)
 }
 
-const addHosts = (
-  candidates: readonly string[],
-  hosts: string[],
-  seen: Set<string>,
-): void => {
+const addHosts = (candidates: readonly string[], hosts: string[], seen: Set<string>): void => {
   for (const host of candidates) {
     const key = host.toLowerCase()
     if (!isLiteralHost(host) || seen.has(key)) {
@@ -73,15 +69,9 @@ export const parseSshConfigHosts = (content: string): readonly string[] => {
   return hosts
 }
 
-export const getSshConfigHosts = async (
-  readConfig: ReadConfig = readFile,
-  homeDirectory: string = homedir(),
-): Promise<readonly string[]> => {
+export const getSshConfigHosts = async (readConfig: ReadConfig = readFile, homeDirectory: string = homedir()): Promise<readonly string[]> => {
   try {
-    const content = await readConfig(
-      join(homeDirectory, '.ssh', 'config'),
-      'utf8',
-    )
+    const content = await readConfig(join(homeDirectory, '.ssh', 'config'), 'utf8')
     return parseSshConfigHosts(content)
   } catch {
     return []

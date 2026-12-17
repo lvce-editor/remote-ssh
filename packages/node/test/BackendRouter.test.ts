@@ -22,23 +22,14 @@ void test('switches new sockets while retaining existing authenticated sessions 
       const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
       await once(server, 'listening')
       server.on('connection', (socket, request) => {
-        strictEqual(
-          new URL(request.url!, 'http://localhost').searchParams.get('token'),
-          name,
-        )
-        socket.on('message', (data, binary) =>
-          socket.send(
-            binary ? data : `${name}:${Buffer.from(data as Buffer).toString()}`,
-            { binary },
-          ),
-        )
+        strictEqual(new URL(request.url!, 'http://localhost').searchParams.get('token'), name)
+        socket.on('message', (data, binary) => socket.send(binary ? data : `${name}:${Buffer.from(data as Buffer).toString()}`, { binary }))
       })
       context.after(() => {
         server.close()
       })
       const address = server.address()
-      if (!address || typeof address === 'string')
-        throw new Error('Invalid address')
+      if (!address || typeof address === 'string') throw new Error('Invalid address')
       return { token: name, url: `ws://127.0.0.1:${address.port}` }
     }),
   )
@@ -71,14 +62,8 @@ void test('switches new sockets while retaining existing authenticated sessions 
 void test('rejects missing tokens and unexpected paths', async (context) => {
   const controller = new AbortController()
   context.after(() => controller.abort())
-  const router = await create(
-    { token: 'backend-secret', url: 'ws://127.0.0.1:1' },
-    controller.signal,
-  )
-  for (const suffix of [
-    '/websocket/terminal-process',
-    `/unexpected?token=${router.backend.token}`,
-  ]) {
+  const router = await create({ token: 'backend-secret', url: 'ws://127.0.0.1:1' }, controller.signal)
+  for (const suffix of ['/websocket/terminal-process', `/unexpected?token=${router.backend.token}`]) {
     await rejects(opened(new WebSocket(`${router.backend.url}${suffix}`)))
   }
 })

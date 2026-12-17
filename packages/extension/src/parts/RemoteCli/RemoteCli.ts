@@ -22,13 +22,7 @@ const waitForOpenRequest: WaitForOpenRequest = (workspaceUri) => {
 
 const openWindow: OpenWindow = (url) => {
   const params = new URL(url, 'http://localhost').searchParams
-  return executeCommand(
-    'Workspace.setUri',
-    params.get('workspace'),
-    undefined,
-    undefined,
-    params.get('openUri') || '',
-  )
+  return executeCommand('Workspace.setUri', params.get('workspace'), undefined, undefined, params.get('openUri') || '')
 }
 
 const openFile: OpenFile = (uri) => {
@@ -39,11 +33,7 @@ const retryDelay: RetryDelay = () => {
   return new Promise((resolve) => setTimeout(resolve, 1000))
 }
 
-const logWorkspaceSwitch = async (
-  currentWorkspaceUri: string,
-  nextWorkspaceUri: string,
-  log: Log,
-): Promise<void> => {
+const logWorkspaceSwitch = async (currentWorkspaceUri: string, nextWorkspaceUri: string, log: Log): Promise<void> => {
   if (nextWorkspaceUri !== currentWorkspaceUri) {
     await log(`Switching SSH workspace to ${nextWorkspaceUri}`)
   }
@@ -122,15 +112,7 @@ export const watch = (
   }
   const token = Symbol(workspaceUri)
   watcherTokens.set(workspaceUri, token)
-  void run(
-    workspaceUri,
-    token,
-    wait,
-    open,
-    openCurrentFile,
-    waitBeforeRetry,
-    log,
-  ).catch(() => {})
+  void run(workspaceUri, token, wait, open, openCurrentFile, waitBeforeRetry, log).catch(() => {})
 }
 
 export const stop = (): void => {

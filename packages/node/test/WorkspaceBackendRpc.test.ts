@@ -61,10 +61,7 @@ void test('reports a coded unexpected close with the WebSocket close reason', as
   await Promise.resolve()
   socket.onclose?.({ code: 1011, reason: 'remote backend crashed' })
   await rejects(request, (error: NodeJS.ErrnoException) => {
-    strictEqual(
-      error.message,
-      'Remote workspace backend WebSocket closed (close code 1011: remote backend crashed)',
-    )
+    strictEqual(error.message, 'Remote workspace backend WebSocket closed (close code 1011: remote backend crashed)')
     strictEqual(error.code, 'E_REMOTE_BACKEND_WEBSOCKET_CLOSED')
     return true
   })
@@ -76,10 +73,7 @@ void test('explains an abnormal WebSocket close without a server reason', async 
   const request = rpc.invoke('FileSystem.stat', '/tmp')
   socket.onclose?.({ code: 1006, reason: '' })
   await rejects(request, (error: NodeJS.ErrnoException) => {
-    strictEqual(
-      error.message,
-      'Remote workspace backend WebSocket closed (close code 1006: the network connection was lost without a close frame)',
-    )
+    strictEqual(error.message, 'Remote workspace backend WebSocket closed (close code 1006: the network connection was lost without a close frame)')
     strictEqual(error.code, 'E_REMOTE_BACKEND_WEBSOCKET_CLOSED')
     return true
   })
@@ -94,10 +88,7 @@ void test('reports a coded WebSocket connection error with transport details', a
     message: 'WebSocket connection failed',
   })
   await rejects(request, (error: NodeJS.ErrnoException) => {
-    strictEqual(
-      error.message,
-      'Remote workspace backend WebSocket failed: Received unexpected server response: 503',
-    )
+    strictEqual(error.message, 'Remote workspace backend WebSocket failed: Received unexpected server response: 503')
     strictEqual(error instanceof RemoteSshError, true)
     strictEqual(error.code, 'E_REMOTE_BACKEND_WEBSOCKET_ERROR')
     return true
@@ -132,10 +123,7 @@ void test('reports a coded request timeout', async (context) => {
   await Promise.resolve()
   context.mock.timers.tick(120_000)
   await rejects(request, (error: NodeJS.ErrnoException) => {
-    strictEqual(
-      error.message,
-      'Remote workspace backend operation timed out after 120 seconds',
-    )
+    strictEqual(error.message, 'Remote workspace backend operation timed out after 120 seconds')
     strictEqual(error.code, 'E_REMOTE_BACKEND_REQUEST_TIMEOUT')
     return true
   })
@@ -180,15 +168,11 @@ void test('assigns a fallback code to backend errors without a code', async () =
   await rejects(request, { code: 'E_REMOTE_BACKEND_REQUEST_FAILED' })
 })
 
-void test(
-  'bounds a WebSocket handshake that never opens',
-  { timeout: 1000 },
-  async (context) => {
-    context.mock.timers.enable({ apis: ['setTimeout'] })
-    const socket = new MockWebSocket()
-    const rpc = create('ws://127.0.0.1', () => socket)
-    const request = rpc.invoke('FileSystem.stat', '/tmp')
-    context.mock.timers.tick(10_000)
-    await rejects(request, { code: 'E_REMOTE_BACKEND_CONNECTION_TIMEOUT' })
-  },
-)
+void test('bounds a WebSocket handshake that never opens', { timeout: 1000 }, async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const socket = new MockWebSocket()
+  const rpc = create('ws://127.0.0.1', () => socket)
+  const request = rpc.invoke('FileSystem.stat', '/tmp')
+  context.mock.timers.tick(10_000)
+  await rejects(request, { code: 'E_REMOTE_BACKEND_CONNECTION_TIMEOUT' })
+})

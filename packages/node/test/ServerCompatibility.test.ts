@@ -5,11 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import {
-  compareVersions,
-  discoveryScript,
-  isCompatible,
-} from '../src/parts/ServerCompatibility/ServerCompatibility.ts'
+import { compareVersions, discoveryScript, isCompatible } from '../src/parts/ServerCompatibility/ServerCompatibility.ts'
 
 void test('bounds background compatibility by server, coordinated backend and known version syntax', () => {
   const current = 'v0.24.0-editor-0.125.17'
@@ -40,26 +36,12 @@ void test('discovery requires matching installation and backend metadata and sel
     ['v0.22.0-editor-0.125.16', '0.125.16'],
   ]) {
     const directory = path.join(root, 'servers', version)
-    const backendDirectory = path.join(
-      directory,
-      'lvce-server/node_modules/@lvce-editor/server',
-    )
+    const backendDirectory = path.join(directory, 'lvce-server/node_modules/@lvce-editor/server')
     await mkdir(backendDirectory, { recursive: true })
     await writeFile(path.join(directory, 'lvce-remote-ssh-server.mjs'), '')
-    await writeFile(
-      path.join(directory, 'remote-ssh-installation.json'),
-      JSON.stringify({ serverVersion: version }),
-    )
-    await writeFile(
-      path.join(backendDirectory, 'package.json'),
-      JSON.stringify({ version: backend }),
-    )
+    await writeFile(path.join(directory, 'remote-ssh-installation.json'), JSON.stringify({ serverVersion: version }))
+    await writeFile(path.join(backendDirectory, 'package.json'), JSON.stringify({ version: backend }))
   }
-  const { stdout } = await promisify(execFile)(process.execPath, [
-    '-e',
-    discoveryScript,
-    root,
-    'v0.24.0-editor-0.125.17',
-  ])
+  const { stdout } = await promisify(execFile)(process.execPath, ['-e', discoveryScript, root, 'v0.24.0-editor-0.125.17'])
   strictEqual(stdout, 'v0.23.1-editor-0.125.16')
 })

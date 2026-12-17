@@ -12,12 +12,7 @@ interface BundleOptions {
   readonly platform: 'browser' | 'node'
 }
 
-export const bundleJs = async ({
-  define = {},
-  input,
-  outfile,
-  platform,
-}: BundleOptions): Promise<void> => {
+export const bundleJs = async ({ define = {}, input, outfile, platform }: BundleOptions): Promise<void> => {
   const bundle = await rollup({
     external: (id) => id === 'electron' || isBuiltin(id),
     input,

@@ -11,9 +11,7 @@ test('creates an authenticated process URL', async () => {
     url: 'ws://127.0.0.1:45123',
   })
 
-  await expect(
-    WorkspaceConnection.getWebSocketUrl('terminal-process'),
-  ).resolves.toBe(
+  await expect(WorkspaceConnection.getWebSocketUrl('terminal-process')).resolves.toBe(
     'ws://127.0.0.1:45123/websocket/terminal-process?token=backend-secret',
   )
 })
@@ -27,9 +25,7 @@ test('waits for the workspace backend while the extension restores', async () =>
     url: 'ws://127.0.0.1:45123',
   })
 
-  await expect(result).resolves.toBe(
-    'ws://127.0.0.1:45123/websocket/file-system-process?token=backend-secret',
-  )
+  await expect(result).resolves.toBe('ws://127.0.0.1:45123/websocket/file-system-process?token=backend-secret')
 })
 
 test('rejects a non-loopback SSH backend', () => {

@@ -3,11 +3,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import {
-  _reset,
-  dispose,
-  register,
-} from '../src/parts/SshProcessRegistry/SshProcessRegistry.ts'
+import { _reset, dispose, register } from '../src/parts/SshProcessRegistry/SshProcessRegistry.ts'
 
 const isRunning = (pid: number): boolean => {
   try {
@@ -48,9 +44,7 @@ void test('terminates registered SSH processes when disposed', async () => {
 })
 
 void test('terminates registered SSH processes when the node helper exits', async () => {
-  const fixture = fileURLToPath(
-    new URL('fixtures/exitWithSshChild.ts', import.meta.url),
-  )
+  const fixture = fileURLToPath(new URL('fixtures/exitWithSshChild.ts', import.meta.url))
   const parent = spawn(process.execPath, [fixture], {
     stdio: ['ignore', 'pipe', 'inherit'],
   })

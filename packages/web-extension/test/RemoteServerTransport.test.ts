@@ -12,21 +12,16 @@ test('maps terminal directories to remote paths without changing input messages'
     params: [7, '/home/a b', 80, 24],
   })
   expect(message.params[1]).toBe('remote-server://host/home/a%20b')
-  expect(
-    getTerminalMessage(
-      { method: 'Terminal.write', params: [7, 'echo hello'] },
-      'remote-server://host/home',
-    ),
-  ).toEqual({ method: 'Terminal.write', params: [7, 'echo hello'] })
+  expect(getTerminalMessage({ method: 'Terminal.write', params: [7, 'echo hello'] }, 'remote-server://host/home')).toEqual({
+    method: 'Terminal.write',
+    params: [7, 'echo hello'],
+  })
 })
 
 test('rejects terminal directories from another remote server', () => {
-  expect(() =>
-    getTerminalMessage(
-      { method: 'Terminal.create', params: [7, 'remote-server://other/home'] },
-      'remote-server://host/home',
-    ),
-  ).toThrow('different server')
+  expect(() => getTerminalMessage({ method: 'Terminal.create', params: [7, 'remote-server://other/home'] }, 'remote-server://host/home')).toThrow(
+    'different server',
+  )
 })
 
 test('accepts absolute remote directories supplied by the renderer workspace connection', () => {
@@ -34,7 +29,5 @@ test('accepts absolute remote directories supplied by the renderer workspace con
     method: 'Terminal.create',
     params: [1, '/home/project', 'bash', ['-i']],
   }
-  expect(getTerminalMessage(message, 'remote-server://host/home/project')).toBe(
-    message,
-  )
+  expect(getTerminalMessage(message, 'remote-server://host/home/project')).toBe(message)
 })

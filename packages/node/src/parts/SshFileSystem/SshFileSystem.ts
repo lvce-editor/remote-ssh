@@ -26,13 +26,7 @@ const invoke = (
   invokeBackend: InvokeBackend = invokeWorkspaceBackend,
 ): Promise<unknown> => {
   const location = RemoteSshUri.parse(uri)
-  return invokeBackend(
-    location,
-    'file-system-process',
-    method,
-    toFileUri(location.path),
-    ...params,
-  )
+  return invokeBackend(location, 'file-system-process', method, toFileUri(location.path), ...params)
 }
 
 const requireMutable = (filePath: string): void => {
@@ -45,43 +39,25 @@ const sortDirents = (value: unknown): readonly unknown[] => {
   if (!Array.isArray(value)) {
     throw new TypeError('Remote SSH directory read returned invalid entries')
   }
-  return value.toSorted((a, b) =>
-    String(a?.name).localeCompare(String(b?.name)),
-  )
+  return value.toSorted((a, b) => String(a?.name).localeCompare(String(b?.name)))
 }
 
-const getWorkspaceType = async (
-  filePath: string,
-  stat: () => Promise<unknown>,
-): Promise<unknown> => {
+const getWorkspaceType = async (filePath: string, stat: () => Promise<unknown>): Promise<unknown> => {
   try {
     return await stat()
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
       throw error
     }
-    throw new RemoteSshError(
-      `Remote SSH folder not found: ${filePath}`,
-      'E_REMOTE_FOLDER_NOT_FOUND',
-      error,
-    )
+    throw new RemoteSshError(`Remote SSH folder not found: ${filePath}`, 'E_REMOTE_FOLDER_NOT_FOUND', error)
   }
 }
 
-export const connect = async (
-  uri: string,
-  operationId?: number,
-): Promise<WorkspaceBackend> => {
+export const connect = async (uri: string, operationId?: number): Promise<WorkspaceBackend> => {
   const location = RemoteSshUri.parse(uri)
   const type = await getWorkspaceType(location.path, () =>
     typeof operationId === 'number'
-      ? invokeWorkspaceBackendForOperation(
-          location,
-          'file-system-process',
-          'FileSystem.stat',
-          operationId,
-          toFileUri(location.path),
-        )
+      ? invokeWorkspaceBackendForOperation(location, 'file-system-process', 'FileSystem.stat', operationId, toFileUri(location.path))
       : invoke('FileSystem.stat', uri),
   )
   if (type !== 3) {
@@ -105,9 +81,7 @@ export const getProgress = (uri: string): string => {
 
 export const waitForOpenRequest = async (
   uri: string,
-  wait: (
-    location: RemoteSshUri.RemoteLocation,
-  ) => Promise<OpenRequest> = waitForTransportOpenRequest,
+  wait: (location: RemoteSshUri.RemoteLocation) => Promise<OpenRequest> = waitForTransportOpenRequest,
 ): Promise<{
   readonly kind: OpenRequest['kind']
   readonly uri: string
@@ -118,8 +92,7 @@ export const waitForOpenRequest = async (
   const url = new URL(uri)
   url.pathname = request.path
   const workspaceUrl = new URL(uri)
-  workspaceUrl.pathname =
-    request.kind === 'folder' ? request.path : path.posix.dirname(request.path)
+  workspaceUrl.pathname = request.kind === 'folder' ? request.path : path.posix.dirname(request.path)
   return {
     kind: request.kind,
     uri: url.href,
@@ -151,10 +124,7 @@ export const stat = (uri: string): Promise<unknown> => {
 export const writeFile = (uri: string, content: string): Promise<unknown> => {
   const location = RemoteSshUri.parse(uri)
   requireMutable(location.path)
-  return invoke('FileSystem.writeFile', uri, [
-    Buffer.from(content).toString('base64'),
-    'base64',
-  ])
+  return invoke('FileSystem.writeFile', uri, [Buffer.from(content).toString('base64'), 'base64'])
 }
 
 export const mkdir = (uri: string): Promise<unknown> => {
@@ -169,10 +139,7 @@ export const remove = (uri: string): Promise<unknown> => {
   return invoke('FileSystem.forceRemove', uri)
 }
 
-export const rename = async (
-  oldUri: string,
-  newUri: string,
-): Promise<unknown> => {
+export const rename = async (oldUri: string, newUri: string): Promise<unknown> => {
   const oldLocation = RemoteSshUri.parse(oldUri)
   const newLocation = RemoteSshUri.parse(newUri)
   if (oldLocation.identity !== newLocation.identity) {
@@ -181,15 +148,8 @@ export const rename = async (
   requireMutable(oldLocation.path)
   requireMutable(newLocation.path)
   try {
-    await invokeWorkspaceBackend(
-      newLocation,
-      'file-system-process',
-      'FileSystem.stat',
-      toFileUri(newLocation.path),
-    )
-    const error = new Error(
-      `File exists: ${newLocation.path}`,
-    ) as NodeJS.ErrnoException
+    await invokeWorkspaceBackend(newLocation, 'file-system-process', 'FileSystem.stat', toFileUri(newLocation.path))
+    const error = new Error(`File exists: ${newLocation.path}`) as NodeJS.ErrnoException
     error.code = 'EEXIST'
     throw error
   } catch (error) {
@@ -197,13 +157,7 @@ export const rename = async (
       throw error
     }
   }
-  return invokeWorkspaceBackend(
-    oldLocation,
-    'file-system-process',
-    'FileSystem.rename',
-    toFileUri(oldLocation.path),
-    toFileUri(newLocation.path),
-  )
+  return invokeWorkspaceBackend(oldLocation, 'file-system-process', 'FileSystem.rename', toFileUri(oldLocation.path), toFileUri(newLocation.path))
 }
 
 export const _invoke = invoke

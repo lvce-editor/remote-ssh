@@ -1,10 +1,7 @@
 import { afterEach, expect, jest, test } from '@jest/globals'
 import { createAccountClient } from '../../shared/src/parts/Cloudflare/RemoteAccountClient.ts'
 const invoke = jest.fn<(...args: readonly unknown[]) => Promise<string>>()
-const getAccounts =
-  jest.fn<
-    () => Promise<readonly { active: boolean; signedIn: boolean; id: string }[]>
-  >()
+const getAccounts = jest.fn<() => Promise<readonly { active: boolean; signedIn: boolean; id: string }[]>>()
 const fetchRequest = jest.fn<typeof fetch>()
 const Cloudflare = createAccountClient({
   backendUrl: () => settings.backendUrl,
@@ -64,19 +61,11 @@ test('signed-out, wrong-owner and outdated-server errors are actionable', async 
   expect(fetchSpy).not.toHaveBeenCalled()
   invoke.mockResolvedValue('lvce-access-token')
   fetchSpy.mockResolvedValue(new Response(null, { status: 403 }))
-  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow(
-    'does not belong',
-  )
-  fetchSpy.mockResolvedValue(
-    Response.json({ error: 'Insufficient scope' }, { status: 403 }),
-  )
-  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow(
-    'Sign out of LVCE',
-  )
+  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow('does not belong')
+  fetchSpy.mockResolvedValue(Response.json({ error: 'Insufficient scope' }, { status: 403 }))
+  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow('Sign out of LVCE')
   fetchSpy.mockResolvedValue(new Response(null, { status: 409 }))
-  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow(
-    'restart',
-  )
+  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow('restart')
 })
 test('switching accounts during authorization discards the response', async () => {
   signedIn()
@@ -84,16 +73,11 @@ test('switching accounts during authorization discards the response', async () =
     invoke.mockResolvedValue('different-account-token')
     return Response.json({ authorization: 'old-user-grant' })
   })
-  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow(
-    'account changed',
-  )
+  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow('account changed')
 })
 test('rejects unsafe backend URLs before accessing account secrets', async () => {
   signedIn()
-  settings.backendUrl = new URL('https://public.test').href.replace(
-    'https:',
-    'http:',
-  )
+  settings.backendUrl = new URL('https://public.test').href.replace('https:', 'http:')
   await expect(Cloudflare.getMachines()).rejects.toThrow('HTTPS')
   expect(invoke).not.toHaveBeenCalled()
 })
@@ -101,18 +85,14 @@ test('rejects unsafe backend URLs before accessing account secrets', async () =>
 test('network failures cross the worker boundary as a plain actionable error', async () => {
   signedIn()
   fetchRequest.mockRejectedValue(new DOMException('failed', 'NetworkError'))
-  await expect(Cloudflare.getMachines()).rejects.toThrow(
-    'Could not reach the LVCE account backend',
-  )
+  await expect(Cloudflare.getMachines()).rejects.toThrow('Could not reach the LVCE account backend')
 })
 
 test('account changes block authorization but still allow identifying a saved session for revocation', async () => {
   signedIn()
   Cloudflare.suspend()
   await expect(Cloudflare.getMachines()).rejects.toThrow('account is changing')
-  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow(
-    'account is changing',
-  )
+  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow('account is changing')
   await expect(Cloudflare.getAccountId()).resolves.toBe('owner')
   expect(fetchRequest).not.toHaveBeenCalled()
   Cloudflare.resume()
@@ -147,9 +127,7 @@ test('overlapping account operations keep authorization suspended until both fin
   Cloudflare.suspend()
   try {
     Cloudflare.resume()
-    await expect(Cloudflare.getMachines()).rejects.toThrow(
-      'account is changing',
-    )
+    await expect(Cloudflare.getMachines()).rejects.toThrow('account is changing')
   } finally {
     Cloudflare.resume()
   }
@@ -179,9 +157,7 @@ test('renderer generation rejects a stale grant even if an extension notificatio
     settings.accountChange = { changing: false, generation: 2 }
     return Response.json({ authorization: 'old-user-grant' })
   })
-  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow(
-    'account is changing',
-  )
+  await expect(Cloudflare.authorizeBrowser('remote.test')).rejects.toThrow('account is changing')
 })
 
 test('renderer change state blocks new authorization before exposing a token', async () => {
@@ -195,9 +171,7 @@ test('renderer change state blocks new authorization before exposing a token', a
 test('backend credentials are rejected before exposing an account token', async () => {
   signedIn()
   settings.backendUrl = 'https://user:password@backend.test'
-  await expect(Cloudflare.getMachines()).rejects.toThrow(
-    'Invalid authentication backend URL',
-  )
+  await expect(Cloudflare.getMachines()).rejects.toThrow('Invalid authentication backend URL')
   expect(invoke).not.toHaveBeenCalled()
   expect(fetchRequest).not.toHaveBeenCalled()
 })

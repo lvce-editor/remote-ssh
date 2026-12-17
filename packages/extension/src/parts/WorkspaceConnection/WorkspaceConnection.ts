@@ -21,18 +21,13 @@ const createUnavailableError = (): Error => {
 }
 
 const isLoopbackWebSocket = (url: URL): boolean => {
-  return (
-    url.protocol === 'ws:' &&
-    ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-  )
+  return url.protocol === 'ws:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
 }
 
 export const set = (backend: WorkspaceBackend): void => {
   const url = new URL(backend.url)
   if (!isLoopbackWebSocket(url) || !backend.token) {
-    throw new TypeError(
-      'Remote SSH workspace connection must use an authenticated loopback WebSocket',
-    )
+    throw new TypeError('Remote SSH workspace connection must use an authenticated loopback WebSocket')
   }
   state.backend = backend
   for (const waiter of backendWaiters) {
@@ -64,10 +59,7 @@ export const getWebSocketUrl = async (type: string): Promise<string> => {
   return getWebSocketUrlForBackend(backend, type)
 }
 
-export const getWebSocketUrlForBackend = (
-  backend: WorkspaceBackend,
-  type: string,
-): string => {
+export const getWebSocketUrlForBackend = (backend: WorkspaceBackend, type: string): string => {
   const url = new URL(`/websocket/${encodeURIComponent(type)}`, backend.url)
   url.searchParams.set('token', backend.token)
   return url.href

@@ -1,19 +1,7 @@
 import { doesNotMatch, match, strictEqual } from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import {
-  chmod,
-  copyFile,
-  lutimes,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  symlink,
-  utimes,
-  writeFile,
-} from 'node:fs/promises'
+import { chmod, copyFile, lutimes, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -46,10 +34,7 @@ const setTreeMtime = async (directory: string, mtime: Date): Promise<void> => {
   }
 }
 
-const runShell = (
-  script: string,
-  env: NodeJS.ProcessEnv,
-): Promise<{ readonly stderr: string; readonly stdout: string }> => {
+const runShell = (script: string, env: NodeJS.ProcessEnv): Promise<{ readonly stderr: string; readonly stdout: string }> => {
   return new Promise((resolve, reject) => {
     const child = spawn('/bin/sh', ['-s'], {
       env,
@@ -86,8 +71,7 @@ void test('escapes values passed to the remote shell', () => {
 void test(
   'installs a private runtime and server atomically',
   {
-    skip:
-      process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch),
+    skip: process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch),
   },
   async (context) => {
     const directory = await mkdtemp(path.join(tmpdir(), 'lvce-installer-'))
@@ -101,18 +85,9 @@ void test(
     await mkdir(home)
     await copyFile(process.execPath, path.join(runtimeSource, 'node'))
     await chmod(path.join(runtimeSource, 'node'), 0o755)
-    await writeFile(
-      path.join(source, 'lvce-remote-ssh-server.mjs'),
-      "if (process.argv[2] === 'version') process.stdout.write('test\\n')\n",
-    )
+    await writeFile(path.join(source, 'lvce-remote-ssh-server.mjs'), "if (process.argv[2] === 'version') process.stdout.write('test\\n')\n")
     await execFileAsync('tar', ['-czf', nodeArchive, '-C', source, 'node-test'])
-    await execFileAsync('tar', [
-      '-czf',
-      serverArchive,
-      '-C',
-      source,
-      'lvce-remote-ssh-server.mjs',
-    ])
+    await execFileAsync('tar', ['-czf', serverArchive, '-C', source, 'lvce-remote-ssh-server.mjs'])
     const manifest: ServerManifest = {
       nodeArchitecture: process.arch === 'arm64' ? 'arm64' : 'x64',
       nodeArchiveName: 'node.tar.gz',
@@ -131,23 +106,11 @@ void test(
       HOME: home,
     })
     match(result.stdout, new RegExp(installedMarker))
-    await chmod(
-      path.join(home, '.lvce-server', 'runtimes', 'test-node', 'bin', 'node'),
-      0o755,
-    )
-    const version = await execFileAsync(
-      path.join(home, '.lvce-server', 'runtimes', 'test-node', 'bin', 'node'),
-      [
-        path.join(
-          home,
-          '.lvce-server',
-          'servers',
-          'test-server',
-          'lvce-remote-ssh-server.mjs',
-        ),
-        'version',
-      ],
-    )
+    await chmod(path.join(home, '.lvce-server', 'runtimes', 'test-node', 'bin', 'node'), 0o755)
+    const version = await execFileAsync(path.join(home, '.lvce-server', 'runtimes', 'test-node', 'bin', 'node'), [
+      path.join(home, '.lvce-server', 'servers', 'test-server', 'lvce-remote-ssh-server.mjs'),
+      'version',
+    ])
     strictEqual(version.stdout, 'test\n')
 
     for (let index = 2; index <= 8; index++) {
@@ -167,25 +130,15 @@ void test(
     const recent = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000 + 60_000)
     await setTreeMtime(path.join(serverRoot, 'test-server'), old)
     await setTreeMtime(path.join(serverRoot, 'test-server-2'), old)
-    await utimes(
-      path.join(serverRoot, 'test-server-2', 'lvce-remote-ssh-server.mjs'),
-      new Date(),
-      new Date(),
-    )
+    await utimes(path.join(serverRoot, 'test-server-2', 'lvce-remote-ssh-server.mjs'), new Date(), new Date())
     await setTreeMtime(path.join(serverRoot, 'test-server-3'), old)
     await mkdir(path.join(home, '.lvce-server', 'install-test-server-3.lock'))
     await setTreeMtime(path.join(serverRoot, 'test-server-4'), old)
     await mkdir(path.join(home, '.lvce-server', 'run'), { recursive: true })
-    await writeFile(
-      path.join(home, '.lvce-server', 'run', 'server-test-server-4.json'),
-      JSON.stringify({ pid: process.pid }),
-    )
+    await writeFile(path.join(home, '.lvce-server', 'run', 'server-test-server-4.json'), JSON.stringify({ pid: process.pid }))
     const symlinkTarget = path.join(directory, 'outside-target')
     await writeFile(symlinkTarget, 'keep')
-    await symlink(
-      symlinkTarget,
-      path.join(serverRoot, 'test-server-5', 'outside'),
-    )
+    await symlink(symlinkTarget, path.join(serverRoot, 'test-server-5', 'outside'))
     await setTreeMtime(path.join(serverRoot, 'test-server-5'), old)
     await symlink(symlinkTarget, path.join(serverRoot, 'server-link'))
     await mkdir(path.join(serverRoot, 'unrelated-directory'))
@@ -193,10 +146,7 @@ void test(
     await setTreeMtime(path.join(serverRoot, 'test-server-6'), old)
     await setTreeMtime(path.join(serverRoot, 'test-server-7'), recent)
 
-    await runShell(
-      createInstallScript({ ...manifest, serverVersion: 'test-server-9' }),
-      { ...process.env, HOME: home },
-    )
+    await runShell(createInstallScript({ ...manifest, serverVersion: 'test-server-9' }), { ...process.env, HOME: home })
     const installedServers = await readdir(serverRoot)
     strictEqual(installedServers.includes('test-server'), false)
     strictEqual(installedServers.includes('test-server-2'), true)
@@ -264,10 +214,7 @@ void test('transfers archives into the setup version directory', () => {
   const previous = process.env.LVCE_REMOTE_SSH_REMOTE_ROOT
   process.env.LVCE_REMOTE_SSH_REMOTE_ROOT = "/tmp/root with ' quote"
   try {
-    const command = createTransferCommand(
-      "version with ' quote",
-      'server.tar.gz',
-    )
+    const command = createTransferCommand("version with ' quote", 'server.tar.gz')
     match(command, /version='version with '\\'' quote'/)
     match(command, /incoming="\$root\/incoming\/\$version"/)
     doesNotMatch(command, /incoming="\$root\/incoming\/'/)
@@ -283,26 +230,17 @@ void test('transfers archives into the setup version directory', () => {
 void test(
   'upgrades the actual backend atomically, reuses it, and retains older clients on failure',
   {
-    skip:
-      process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch),
+    skip: process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch),
   },
   async (context) => {
-    const directory = await mkdtemp(
-      path.join(tmpdir(), 'lvce-installer-version-'),
-    )
+    const directory = await mkdtemp(path.join(tmpdir(), 'lvce-installer-version-'))
     context.after(() => rm(directory, { force: true, recursive: true }))
     const source = path.join(directory, 'source')
     const runtimeSource = path.join(source, 'node-test')
     await mkdir(path.join(runtimeSource, 'bin'), { recursive: true })
     await copyFile(process.execPath, path.join(runtimeSource, 'bin', 'node'))
     await chmod(path.join(runtimeSource, 'bin', 'node'), 0o755)
-    const npmPath = path.join(
-      runtimeSource,
-      'lib',
-      'node_modules',
-      'npm',
-      'bin',
-    )
+    const npmPath = path.join(runtimeSource, 'lib', 'node_modules', 'npm', 'bin')
     await mkdir(npmPath, { recursive: true })
     // Controlled registry stand-in exercises the generated shell's real install path.
     await writeFile(
@@ -324,67 +262,22 @@ void test(
     fs.mkdirSync(path.join(staticRoot, version, 'extensions'), { recursive: true });
   `,
     )
-    const backend = path.join(
-      source,
-      'lvce-server',
-      'node_modules',
-      '@lvce-editor',
-      'server',
-    )
+    const backend = path.join(source, 'lvce-server', 'node_modules', '@lvce-editor', 'server')
     await mkdir(backend, { recursive: true })
-    await writeFile(
-      path.join(backend, 'package.json'),
-      JSON.stringify({ version: '0.120.9' }),
-    )
-    await writeFile(
-      path.join(source, 'lvce-remote-ssh-server.mjs'),
-      "if (process.argv[2] === 'version') process.stdout.write('ok\\n')",
-    )
+    await writeFile(path.join(backend, 'package.json'), JSON.stringify({ version: '0.120.9' }))
+    await writeFile(path.join(source, 'lvce-remote-ssh-server.mjs'), "if (process.argv[2] === 'version') process.stdout.write('ok\\n')")
     const native = path.join(source, 'lvce-server', 'node_modules', 'node-pty')
     await mkdir(path.join(native, 'build', 'Release'), { recursive: true })
-    await writeFile(
-      path.join(native, 'package.json'),
-      JSON.stringify({ version: '1.1.0' }),
-    )
-    await writeFile(
-      path.join(native, 'build', 'Release', 'pty.node'),
-      'verified-native-build',
-    )
-    const extensions = path.join(
-      source,
-      'lvce-server',
-      'extensions',
-      'builtin.git',
-    )
+    await writeFile(path.join(native, 'package.json'), JSON.stringify({ version: '1.1.0' }))
+    await writeFile(path.join(native, 'build', 'Release', 'pty.node'), 'verified-native-build')
+    const extensions = path.join(source, 'lvce-server', 'extensions', 'builtin.git')
     await mkdir(extensions, { recursive: true })
-    await writeFile(
-      path.join(extensions, 'extension.json'),
-      JSON.stringify({ id: 'builtin.git' }),
-    )
-    await mkdir(
-      path.join(
-        source,
-        'lvce-server',
-        'node_modules',
-        '@lvce-editor',
-        'static-server',
-        'static',
-        'old',
-        'extensions',
-      ),
-      { recursive: true },
-    )
+    await writeFile(path.join(extensions, 'extension.json'), JSON.stringify({ id: 'builtin.git' }))
+    await mkdir(path.join(source, 'lvce-server', 'node_modules', '@lvce-editor', 'static-server', 'static', 'old', 'extensions'), { recursive: true })
     const nodeArchive = path.join(directory, 'node.tar.gz')
     const serverArchive = path.join(directory, 'server.tar.gz')
     await execFileAsync('tar', ['-czf', nodeArchive, '-C', source, 'node-test'])
-    await execFileAsync('tar', [
-      '-czf',
-      serverArchive,
-      '-C',
-      source,
-      'lvce-server',
-      'lvce-remote-ssh-server.mjs',
-    ])
+    await execFileAsync('tar', ['-czf', serverArchive, '-C', source, 'lvce-server', 'lvce-remote-ssh-server.mjs'])
     const manifest: ServerManifest = {
       editorVersion: '0.120.10',
       nodeArchitecture: process.arch === 'arm64' ? 'arm64' : 'x64',
@@ -416,25 +309,11 @@ void test(
       )
       await runShell(createInstallScript(manifest), env)
       const installed = JSON.parse(
-        await readFile(
-          path.join(
-            serverRoot,
-            manifest.serverVersion,
-            'lvce-server/node_modules/@lvce-editor/server/package.json',
-          ),
-          'utf8',
-        ),
+        await readFile(path.join(serverRoot, manifest.serverVersion, 'lvce-server/node_modules/@lvce-editor/server/package.json'), 'utf8'),
       )
       strictEqual(installed.version, '0.120.10')
       strictEqual(
-        await readFile(
-          path.join(
-            serverRoot,
-            manifest.serverVersion,
-            'lvce-server/node_modules/node-pty/build/Release/pty.node',
-          ),
-          'utf8',
-        ),
+        await readFile(path.join(serverRoot, manifest.serverVersion, 'lvce-server/node_modules/node-pty/build/Release/pty.node'), 'utf8'),
         'verified-native-build',
       )
 

@@ -22,10 +22,7 @@ const close = async (server) => {
   await new Promise((resolve) => server.close(resolve))
 }
 
-export const createFixture = async ({
-  accountOnly = false,
-  containers = false,
-} = {}) => {
+export const createFixture = async ({ accountOnly = false, containers = false } = {}) => {
   const directory = await mkdtemp(join(tmpdir(), 'lvce-remote-web-'))
   const cleanups = [() => rm(directory, { force: true, recursive: true })]
   const dispose = async () => {
@@ -37,31 +34,17 @@ export const createFixture = async ({
         errors.push(error)
       }
     }
-    if (errors.length)
-      throw new AggregateError(errors, 'Remote web fixture cleanup failed')
+    if (errors.length) throw new AggregateError(errors, 'Remote web fixture cleanup failed')
   }
   try {
     const workspace = join(directory, 'workspace')
     await mkdir(workspace)
-    await writeFile(
-      join(workspace, 'hello.txt'),
-      'Hello from the remote machine\n',
-    )
+    await writeFile(join(workspace, 'hello.txt'), 'Hello from the remote machine\n')
     await writeFile(join(workspace, 'example.ts'), 'const count: number = 1\n')
     execFileSync('git', ['init', workspace], { stdio: 'ignore' })
-    execFileSync('git', [
-      '-C',
-      workspace,
-      'remote',
-      'add',
-      'origin',
-      'https://github.com/lvce-editor/lvce-editor',
-    ])
+    execFileSync('git', ['-C', workspace, 'remote', 'add', 'origin', 'https://github.com/lvce-editor/lvce-editor'])
     await mkdir(join(workspace, 'cache-directory'))
-    await writeFile(
-      join(workspace, 'cache-directory', 'cached-first.txt'),
-      'cached',
-    )
+    await writeFile(join(workspace, 'cache-directory', 'cached-first.txt'), 'cached')
     const key = join(directory, 'key.pem')
     const cert = join(directory, 'cert.pem')
     execFileSync(
@@ -86,16 +69,9 @@ export const createFixture = async ({
       { stdio: 'ignore' },
     )
     const tls = { key: await readFile(key), cert: await readFile(cert) }
-    const frontendRoot = resolve(
-      process.env.LVCE_REMOTE_WEB_FRONTEND_DIR || join(repository, 'dist'),
-    )
+    const frontendRoot = resolve(process.env.LVCE_REMOTE_WEB_FRONTEND_DIR || join(repository, 'dist'))
     const prefix = process.env.LVCE_REMOTE_WEB_PATH_PREFIX || ''
-    const language = await prepareLanguage(
-      repository,
-      directory,
-      workspace,
-      containers,
-    )
+    const language = await prepareLanguage(repository, directory, workspace, containers)
     if (containers)
       await cp(language.directoryPath, join(workspace, '.probe-extension'), {
         recursive: true,
@@ -106,16 +82,12 @@ export const createFixture = async ({
       const pathname = new URL(request.url, 'https://localhost').pathname
       if (pathname === '/cloudflare') {
         response.writeHead(200, { 'content-type': 'text/html' })
-        response.end(
-          '<!doctype html><link rel="icon" href="data:,"><title>Configured account connections</title>',
-        )
+        response.end('<!doctype html><link rel="icon" href="data:,"><title>Configured account connections</title>')
         return
       }
       if (pathname === `${prefix}/account-browser-test.html`) {
         response.writeHead(200, { 'content-type': 'text/html' })
-        response.end(
-          '<!doctype html><link rel="icon" href="data:,"><title>Account connection test</title>',
-        )
+        response.end('<!doctype html><link rel="icon" href="data:,"><title>Account connection test</title>')
         return
       }
       if (!pathname.startsWith(`${prefix}/`)) {
@@ -123,10 +95,7 @@ export const createFixture = async ({
         response.end()
         return
       }
-      const file = resolve(
-        frontendRoot,
-        `.${decodeURIComponent(pathname.slice(prefix.length))}${pathname.endsWith('/') ? 'index.html' : ''}`,
-      )
+      const file = resolve(frontendRoot, `.${decodeURIComponent(pathname.slice(prefix.length))}${pathname.endsWith('/') ? 'index.html' : ''}`)
       if (!file.startsWith(`${frontendRoot}/`)) {
         response.writeHead(403)
         response.end()
@@ -136,17 +105,9 @@ export const createFixture = async ({
         const languageMarker = '/extensions/e2e.remote-language/'
         const languageIndex = pathname.indexOf(languageMarker)
         let content = await readFile(
-          languageIndex === -1
-            ? file
-            : resolve(
-                language.directoryPath,
-                pathname.slice(languageIndex + languageMarker.length),
-              ),
+          languageIndex === -1 ? file : resolve(language.directoryPath, pathname.slice(languageIndex + languageMarker.length)),
         )
-        if (
-          pathname.endsWith('/config/webExtensions.json') ||
-          pathname.endsWith('/config/extensions.json')
-        ) {
+        if (pathname.endsWith('/config/webExtensions.json') || pathname.endsWith('/config/extensions.json')) {
           const assetDir = pathname.slice(0, pathname.lastIndexOf('/config/'))
           const entries = JSON.parse(String(content))
           content = Buffer.from(
@@ -182,32 +143,14 @@ export const createFixture = async ({
     })
     const frontendPort = await listen(frontend)
     cleanups.push(() => close(frontend))
-    const frontendUrl =
-      process.env.LVCE_REMOTE_WEB_FRONTEND_URL ||
-      `https://localhost:${frontendPort}${prefix}/`
+    const frontendUrl = process.env.LVCE_REMOTE_WEB_FRONTEND_URL || `https://localhost:${frontendPort}${prefix}/`
     const origin = new URL(frontendUrl).origin
     const backendEntry =
       process.env.LVCE_REMOTE_WEB_BACKEND_SCRIPT ||
-      join(
-        repository,
-        '.tmp',
-        'remote-ssh-server',
-        'lvce-server',
-        'node_modules',
-        '@lvce-editor',
-        'server',
-        'src',
-        'server.js',
-      )
+      join(repository, '.tmp', 'remote-ssh-server', 'lvce-server', 'node_modules', '@lvce-editor', 'server', 'src', 'server.js')
     const backend = spawn(
       process.execPath,
-      [
-        backendEntry,
-        '--as-remote-ssh-server',
-        '--port=0',
-        '--connection-token=fixture-backend',
-        '--idle-timeout=300000',
-      ],
+      [backendEntry, '--as-remote-ssh-server', '--port=0', '--connection-token=fixture-backend', '--idle-timeout=300000'],
       {
         detached: true,
         env: {
@@ -232,15 +175,10 @@ export const createFixture = async ({
     })
     let backendLog = ''
     const backendPort = await new Promise((resolve, reject) => {
-      const timeout = setTimeout(
-        () => reject(new Error(`Remote backend did not start: ${backendLog}`)),
-        30_000,
-      )
+      const timeout = setTimeout(() => reject(new Error(`Remote backend did not start: ${backendLog}`)), 30_000)
       backend.stdout.on('data', (data) => {
         backendLog += String(data)
-        const match = backendLog.match(
-          /listening on http:\/\/127\.0\.0\.1:(\d+)/,
-        )
+        const match = backendLog.match(/listening on http:\/\/127\.0\.0\.1:(\d+)/)
         if (match) {
           clearTimeout(timeout)
           resolve(Number(match[1]))
@@ -260,10 +198,7 @@ export const createFixture = async ({
       response.once('finish', () =>
         diagnostics.push({
           method: request.method,
-          path: new URL(request.url, 'https://localhost').pathname.replace(
-            /\/preview\/[a-f0-9]{64}/g,
-            '/preview/<redacted>',
-          ),
+          path: new URL(request.url, 'https://localhost').pathname.replace(/\/preview\/[a-f0-9]{64}/g, '/preview/<redacted>'),
           status: response.statusCode,
         }),
       )
@@ -310,9 +245,7 @@ export const createFixture = async ({
         connection.on('error', () => socket.destroy())
       })
       upstream.on('response', (reply) => {
-        socket.end(
-          `HTTP/1.1 ${reply.statusCode} Rejected\r\nConnection: close\r\n\r\n`,
-        )
+        socket.end(`HTTP/1.1 ${reply.statusCode} Rejected\r\nConnection: close\r\n\r\n`)
         reply.resume()
       })
       upstream.on('error', () => socket.destroy())
@@ -327,17 +260,10 @@ export const createFixture = async ({
     gateway = await createRemoteWebGateway({
       ...(containers
         ? {
-            openContainer: (workspace, signal) =>
-              openContainer(
-                join(repository, '.tmp', 'remote-ssh-server'),
-                workspace,
-                signal,
-              ),
+            openContainer: (workspace, signal) => openContainer(join(repository, '.tmp', 'remote-ssh-server'), workspace, signal),
           }
         : {}),
-      accountAccess: accountOnly
-        ? { key: accountKey, check: async () => {} }
-        : undefined,
+      accountAccess: accountOnly ? { key: accountKey, check: async () => {} } : undefined,
       allowedOrigin: origin,
       backendPort,
       backendToken: 'fixture-backend',

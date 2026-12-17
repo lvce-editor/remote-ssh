@@ -1,9 +1,5 @@
 import type * as BackendRouter from '../BackendRouter/BackendRouter.ts'
-import type {
-  Connection,
-  OpenRequest,
-  WorkspaceBackend,
-} from '../SshTransport/SshTransport.ts'
+import type { Connection, OpenRequest, WorkspaceBackend } from '../SshTransport/SshTransport.ts'
 
 export interface Transport extends Connection {
   readonly disposeBackendRpcs: () => void
@@ -26,12 +22,7 @@ export class ConnectionSession implements Connection {
   private readonly signal: AbortSignal
   private readonly onClose: () => void
 
-  constructor(
-    original: Transport,
-    router: Awaited<ReturnType<typeof BackendRouter.create>>,
-    signal: AbortSignal,
-    onClose: () => void,
-  ) {
+  constructor(original: Transport, router: Awaited<ReturnType<typeof BackendRouter.create>>, signal: AbortSignal, onClose: () => void) {
     this.original = original
     this.active = original
     this.router = router
@@ -81,8 +72,7 @@ export class ConnectionSession implements Connection {
       void this.original
         .getWorkspaceBackend()
         .then((backend) => {
-          if (this.active === this.original && !this.signal.aborted)
-            this.router.setBackend(backend)
+          if (this.active === this.original && !this.signal.aborted) this.router.setBackend(backend)
         })
         .catch(() => this.connectionClosed(this.original))
     }
@@ -97,8 +87,7 @@ export class ConnectionSession implements Connection {
       await Promise.allSettled(this.pending)
       const backend = await connection.getWorkspaceBackend()
       this.signal.throwIfAborted()
-      if (this.closed.has(connection))
-        throw new Error('Updated SSH connection closed')
+      if (this.closed.has(connection)) throw new Error('Updated SSH connection closed')
       this.router.setBackend(backend)
       const previous = this.active
       this.active = connection
@@ -110,11 +99,7 @@ export class ConnectionSession implements Connection {
     }
   }
 
-  async invokeBackend(
-    type: string,
-    method: string,
-    params: readonly unknown[],
-  ): Promise<unknown> {
+  async invokeBackend(type: string, method: string, params: readonly unknown[]): Promise<unknown> {
     if (this.switching) await this.switching
     this.signal.throwIfAborted()
     const request = this.active.invokeBackend(type, method, params)
@@ -131,23 +116,15 @@ export class ConnectionSession implements Connection {
     return this.router.backend
   }
 
-  forwardPort(
-    workspacePath: string,
-    remotePort: number,
-  ): ReturnType<Connection['forwardPort']> {
+  forwardPort(workspacePath: string, remotePort: number): ReturnType<Connection['forwardPort']> {
     return this.original.forwardPort(workspacePath, remotePort)
   }
 
-  getForwardedPorts(
-    workspacePath: string,
-  ): ReturnType<Connection['getForwardedPorts']> {
+  getForwardedPorts(workspacePath: string): ReturnType<Connection['getForwardedPorts']> {
     return this.original.getForwardedPorts(workspacePath)
   }
 
-  stopForwardPort(
-    workspacePath: string,
-    remotePort: number,
-  ): ReturnType<Connection['stopForwardPort']> {
+  stopForwardPort(workspacePath: string, remotePort: number): ReturnType<Connection['stopForwardPort']> {
     return this.original.stopForwardPort(workspacePath, remotePort)
   }
 

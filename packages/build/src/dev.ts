@@ -15,9 +15,7 @@ interface StaticConfig {
 }
 
 const extension = path.join(root, 'packages', 'extension')
-const sharedProcessEntryPath = fileURLToPath(
-  import.meta.resolve('@lvce-editor/shared-process'),
-)
+const sharedProcessEntryPath = fileURLToPath(import.meta.resolve('@lvce-editor/shared-process'))
 const builtinExtensionsPathModule = path.join(
   path.dirname(sharedProcessEntryPath),
   'src',
@@ -25,21 +23,10 @@ const builtinExtensionsPathModule = path.join(
   'BuiltinExtensionsPath',
   'BuiltinExtensionsPath.js',
 )
-const { getBuiltinExtensionsPath } = await import(
-  pathToFileURL(builtinExtensionsPathModule).href
-)
+const { getBuiltinExtensionsPath } = await import(pathToFileURL(builtinExtensionsPathModule).href)
 const builtinExtensionsPath = getBuiltinExtensionsPath()
-const builtinExtensionPath = path.join(
-  builtinExtensionsPath,
-  'builtin.remote-ssh',
-)
-const staticConfigPath = path.join(
-  builtinExtensionsPath,
-  '..',
-  '..',
-  '..',
-  'config.json',
-)
+const builtinExtensionPath = path.join(builtinExtensionsPath, 'builtin.remote-ssh')
+const staticConfigPath = path.join(builtinExtensionsPath, '..', '..', '..', 'config.json')
 const staticConfigContent = await readFile(staticConfigPath, 'utf8')
 const staticConfig = JSON.parse(staticConfigContent) as StaticConfig
 const headerIndex = staticConfig.headers.length
@@ -49,24 +36,16 @@ const remoteSshServer = await buildServer()
 
 staticConfig.headers.push({
   'Cache-Control': 'no-store',
-  'Content-Security-Policy':
-    "default-src 'none'; connect-src 'self'; script-src 'self';",
+  'Content-Security-Policy': "default-src 'none'; connect-src 'self'; script-src 'self';",
   'Content-Type': 'text/javascript',
   'Cross-Origin-Embedder-Policy': 'require-corp',
   'Cross-Origin-Resource-Policy': 'same-origin',
 })
 staticConfig.files[browserEntry] = headerIndex
 
-await symlink(
-  extension,
-  builtinExtensionPath,
-  process.platform === 'win32' ? 'junction' : 'dir',
-)
+await symlink(extension, builtinExtensionPath, process.platform === 'win32' ? 'junction' : 'dir')
 try {
-  await writeFile(
-    staticConfigPath,
-    `${JSON.stringify(staticConfig, undefined, 2)}\n`,
-  )
+  await writeFile(staticConfigPath, `${JSON.stringify(staticConfig, undefined, 2)}\n`)
 } catch (error) {
   await rm(builtinExtensionPath, { force: true, recursive: true })
   throw error
@@ -121,14 +100,7 @@ await nodeContext.watch()
 const server = spawn(
   process.execPath,
   [
-    path.join(
-      root,
-      'node_modules',
-      '@lvce-editor',
-      'server',
-      'bin',
-      'server.js',
-    ),
+    path.join(root, 'node_modules', '@lvce-editor', 'server', 'bin', 'server.js'),
     `--only-extension=${builtinExtensionPath}`,
     '--test-path=packages/e2e',
   ],
@@ -147,11 +119,7 @@ let disposePromise: Promise<void> | undefined
 
 const dispose = (): Promise<void> => {
   if (!disposePromise) {
-    disposePromise = Promise.all([
-      context.dispose(),
-      nodeContext.dispose(),
-      cleanupFiles(),
-    ]).then(() => undefined)
+    disposePromise = Promise.all([context.dispose(), nodeContext.dispose(), cleanupFiles()]).then(() => undefined)
   }
   return disposePromise
 }

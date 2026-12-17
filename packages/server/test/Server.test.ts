@@ -25,11 +25,7 @@ const stopState = (state: ServerState): void => {
 }
 
 const entry = path.join(import.meta.dirname, '..', 'src', 'remoteSshServer.ts')
-const backendEntry = path.join(
-  import.meta.dirname,
-  'fixtures',
-  'workspaceBackend.ts',
-)
+const backendEntry = path.join(import.meta.dirname, 'fixtures', 'workspaceBackend.ts')
 
 const readLine = (child: ChildProcessWithoutNullStreams): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -47,29 +43,21 @@ const readLine = (child: ChildProcessWithoutNullStreams): Promise<string> => {
   })
 }
 
-const startConnector = (
-  root: string,
-  environment: NodeJS.ProcessEnv = {},
-): ChildProcessWithoutNullStreams => {
+const startConnector = (root: string, environment: NodeJS.ProcessEnv = {}): ChildProcessWithoutNullStreams => {
   return spawn(process.execPath, [entry, 'connect-or-start'], {
     env: {
       ...process.env,
       LVCE_REMOTE_SSH_IDLE_TIMEOUT: '2000',
       LVCE_REMOTE_SSH_BACKEND_SCRIPT: backendEntry,
       LVCE_REMOTE_SSH_ROOT: root,
-      LVCE_REMOTE_SSH_TEST_OPEN_REQUEST_PATH: path.join(
-        root,
-        'open-request.json',
-      ),
+      LVCE_REMOTE_SSH_TEST_OPEN_REQUEST_PATH: path.join(root, 'open-request.json'),
       ...environment,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
   })
 }
 
-const connect = async (
-  root: string,
-): Promise<ChildProcessWithoutNullStreams> => {
+const connect = async (root: string): Promise<ChildProcessWithoutNullStreams> => {
   const child = startConnector(root)
   const ready = JSON.parse(await readLine(child)) as {
     readonly backend: { readonly port: number; readonly token: string }
@@ -87,18 +75,12 @@ const connect = async (
   return child
 }
 
-const stopConnector = async (
-  child: ChildProcessWithoutNullStreams,
-): Promise<void> => {
+const stopConnector = async (child: ChildProcessWithoutNullStreams): Promise<void> => {
   child.stdin.end()
   await new Promise<void>((resolve) => child.once('close', () => resolve()))
 }
 
-const run = async (
-  command: string,
-  args: readonly string[],
-  cwd: string,
-): Promise<void> => {
+const run = async (command: string, args: readonly string[], cwd: string): Promise<void> => {
   const child = spawn(command, args, {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -114,108 +96,86 @@ const run = async (
   }
 }
 
-void test(
-  'reuses a detached daemon across connector processes',
-  { skip: process.platform === 'win32' },
-  async (context) => {
-    const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-'))
-    const statePath = path.join(root, 'run', 'server-dev.json')
-    context.after(async () => {
-      try {
-        const state = JSON.parse(
-          await readFile(statePath, 'utf8'),
-        ) as ServerState
-        stopState(state)
-      } catch {
-        // The idle timeout may already have stopped the daemon.
-      }
-      await rm(root, { force: true, recursive: true })
-    })
+void test('reuses a detached daemon across connector processes', { skip: process.platform === 'win32' }, async (context) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-'))
+  const statePath = path.join(root, 'run', 'server-dev.json')
+  context.after(async () => {
+    try {
+      const state = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
+      stopState(state)
+    } catch {
+      // The idle timeout may already have stopped the daemon.
+    }
+    await rm(root, { force: true, recursive: true })
+  })
 
-    const first = await connect(root)
-    const firstState = JSON.parse(
-      await readFile(statePath, 'utf8'),
-    ) as ServerState
-    await stopConnector(first)
+  const first = await connect(root)
+  const firstState = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
+  await stopConnector(first)
 
-    const second = await connect(root)
-    const secondState = JSON.parse(
-      await readFile(statePath, 'utf8'),
-    ) as ServerState
-    strictEqual(secondState.pid, firstState.pid)
-    strictEqual(secondState.backendPid, firstState.backendPid)
+  const second = await connect(root)
+  const secondState = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
+  strictEqual(secondState.pid, firstState.pid)
+  strictEqual(secondState.backendPid, firstState.backendPid)
 
-    await stopConnector(second)
-  },
-)
+  await stopConnector(second)
+})
 
-void test(
-  'relays the installed remote lvce command directly to the SSH extension',
-  { skip: process.platform === 'win32' },
-  async (context) => {
-    const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-cli-'))
-    const statePath = path.join(root, 'run', 'server-dev.json')
-    context.after(async () => {
-      try {
-        const state = JSON.parse(
-          await readFile(statePath, 'utf8'),
-        ) as ServerState
-        stopState(state)
-      } catch {
-        // The idle timeout may already have stopped the daemon.
-      }
-      await rm(root, { force: true, recursive: true })
-    })
+void test('relays the installed remote lvce command directly to the SSH extension', { skip: process.platform === 'win32' }, async (context) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-cli-'))
+  const statePath = path.join(root, 'run', 'server-dev.json')
+  context.after(async () => {
+    try {
+      const state = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
+      stopState(state)
+    } catch {
+      // The idle timeout may already have stopped the daemon.
+    }
+    await rm(root, { force: true, recursive: true })
+  })
 
-    const connector = await connect(root)
-    const request = readLine(connector)
-    await run(path.join(root, 'bin', 'dev', 'lvce'), ['/home'], root)
+  const connector = await connect(root)
+  const request = readLine(connector)
+  await run(path.join(root, 'bin', 'dev', 'lvce'), ['/home'], root)
 
-    deepStrictEqual(JSON.parse(await request), {
-      kind: 'folder',
-      path: '/home',
-      type: 'open',
-    })
-    await stopConnector(connector)
-  },
-)
+  deepStrictEqual(JSON.parse(await request), {
+    kind: 'folder',
+    path: '/home',
+    type: 'open',
+  })
+  await stopConnector(connector)
+})
 
-void test(
-  'recovers from stale daemon state',
-  { skip: process.platform === 'win32' },
-  async (context) => {
-    const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-stale-'))
-    const runDirectory = path.join(root, 'run')
-    const statePath = path.join(runDirectory, 'server-dev.json')
-    await mkdir(runDirectory, { recursive: true })
-    await writeFile(
-      statePath,
-      JSON.stringify({
-        pid: 999_999,
-        protocolVersion: 1,
-        socketPath: path.join(runDirectory, 'missing.sock'),
-        token: 'stale',
-        version: 'dev',
-      }),
-    )
-    context.after(async () => {
-      try {
-        const state = JSON.parse(
-          await readFile(statePath, 'utf8'),
-        ) as ServerState
-        stopState(state)
-      } catch {
-        // The idle timeout may already have stopped the daemon.
-      }
-      await rm(root, { force: true, recursive: true })
-    })
+void test('recovers from stale daemon state', { skip: process.platform === 'win32' }, async (context) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-stale-'))
+  const runDirectory = path.join(root, 'run')
+  const statePath = path.join(runDirectory, 'server-dev.json')
+  await mkdir(runDirectory, { recursive: true })
+  await writeFile(
+    statePath,
+    JSON.stringify({
+      pid: 999_999,
+      protocolVersion: 1,
+      socketPath: path.join(runDirectory, 'missing.sock'),
+      token: 'stale',
+      version: 'dev',
+    }),
+  )
+  context.after(async () => {
+    try {
+      const state = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
+      stopState(state)
+    } catch {
+      // The idle timeout may already have stopped the daemon.
+    }
+    await rm(root, { force: true, recursive: true })
+  })
 
-    const connector = await connect(root)
-    const state = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
-    strictEqual(state.pid === 999_999, false)
-    await stopConnector(connector)
-  },
-)
+  const connector = await connect(root)
+  const state = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
+  strictEqual(state.pid === 999_999, false)
+  await stopConnector(connector)
+})
 
 void test(
   'disconnects clients and replaces a daemon whose backend crashed',
@@ -236,15 +196,10 @@ void test(
     })
     const first = await connect(root)
     connectors.push(first)
-    const firstState = JSON.parse(
-      await readFile(statePath, 'utf8'),
-    ) as ServerState
+    const firstState = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
     states.push(firstState)
     const disconnected = new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error('The daemon kept the dead backend connected')),
-        1500,
-      )
+      const timer = setTimeout(() => reject(new Error('The daemon kept the dead backend connected')), 1500)
       first.once('close', () => {
         clearTimeout(timer)
         resolve()
@@ -261,9 +216,7 @@ void test(
     }
     const second = await connect(root)
     connectors.push(second)
-    const secondState = JSON.parse(
-      await readFile(statePath, 'utf8'),
-    ) as ServerState
+    const secondState = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
     states.push(secondState)
     strictEqual(secondState.pid === firstState.pid, false)
     strictEqual(secondState.backendPid === firstState.backendPid, false)
@@ -291,54 +244,48 @@ const isRunning = (pid: number): boolean => {
 }
 
 for (const cancellation of ['stdin', 'SIGTERM', 'SIGKILL'] as const) {
-  void test(
-    `cancels an unpublished daemon on ${cancellation}`,
-    { skip: process.platform === 'win32', timeout: 8000 },
-    async (context) => {
-      const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-cancel-'))
-      const gate = path.join(root, 'startup-gate')
-      const statePath = path.join(root, 'run', 'server-dev.json')
-      const connectors: ChildProcessWithoutNullStreams[] = []
-      const readStarted = async (): Promise<ServerState[]> => {
-        const text = await readFile(`${gate}.started`, 'utf8').catch(() => '')
-        return text.trim()
-          ? text
-              .trim()
-              .split('\n')
-              .map((line) => JSON.parse(line) as ServerState)
-          : []
-      }
-      context.after(async () => {
-        for (const connector of connectors) connector.kill('SIGKILL')
-        for (const state of await readStarted()) stopState(state)
-        await rm(root, { force: true, recursive: true })
-      })
-      await writeFile(gate, '')
-      const first = startConnector(root, {
-        LVCE_REMOTE_SSH_TEST_STARTUP_GATE: gate,
-      })
-      connectors.push(first)
-      await waitFor(async () => (await readStarted()).length === 1)
-      const [started] = await readStarted()
-      if (cancellation === 'stdin') first.stdin.end()
-      else first.kill(cancellation)
-      await waitFor(async () => !isRunning(started.backendPid))
-      await waitFor(
-        async () => first.exitCode !== null || first.signalCode !== null,
-      )
-      // Releasing the gate must not let the canceled backend publish readiness.
-      await rm(gate)
-      strictEqual(await readFile(statePath).catch(() => undefined), undefined)
-      // SIGKILL leaves the existing stale-lock recovery policy in effect.
-      if (cancellation === 'SIGKILL') return
-      const retry = await connect(root)
-      connectors.push(retry)
-      const state = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
-      strictEqual(state.backendPid === started.backendPid, false)
-      await stopConnector(retry)
-      stopState(state)
-    },
-  )
+  void test(`cancels an unpublished daemon on ${cancellation}`, { skip: process.platform === 'win32', timeout: 8000 }, async (context) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'lvce-server-cancel-'))
+    const gate = path.join(root, 'startup-gate')
+    const statePath = path.join(root, 'run', 'server-dev.json')
+    const connectors: ChildProcessWithoutNullStreams[] = []
+    const readStarted = async (): Promise<ServerState[]> => {
+      const text = await readFile(`${gate}.started`, 'utf8').catch(() => '')
+      return text.trim()
+        ? text
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line) as ServerState)
+        : []
+    }
+    context.after(async () => {
+      for (const connector of connectors) connector.kill('SIGKILL')
+      for (const state of await readStarted()) stopState(state)
+      await rm(root, { force: true, recursive: true })
+    })
+    await writeFile(gate, '')
+    const first = startConnector(root, {
+      LVCE_REMOTE_SSH_TEST_STARTUP_GATE: gate,
+    })
+    connectors.push(first)
+    await waitFor(async () => (await readStarted()).length === 1)
+    const [started] = await readStarted()
+    if (cancellation === 'stdin') first.stdin.end()
+    else first.kill(cancellation)
+    await waitFor(async () => !isRunning(started.backendPid))
+    await waitFor(async () => first.exitCode !== null || first.signalCode !== null)
+    // Releasing the gate must not let the canceled backend publish readiness.
+    await rm(gate)
+    strictEqual(await readFile(statePath).catch(() => undefined), undefined)
+    // SIGKILL leaves the existing stale-lock recovery policy in effect.
+    if (cancellation === 'SIGKILL') return
+    const retry = await connect(root)
+    connectors.push(retry)
+    const state = JSON.parse(await readFile(statePath, 'utf8')) as ServerState
+    strictEqual(state.backendPid === started.backendPid, false)
+    await stopConnector(retry)
+    stopState(state)
+  })
 }
 
 for (const cancelOwner of [false, true]) {
@@ -379,9 +326,7 @@ for (const cancelOwner of [false, true]) {
       const survivor = cancelOwner ? second : first
       const ready = readLine(survivor)
       canceled.stdin.end()
-      await waitFor(
-        async () => canceled.exitCode !== null || canceled.signalCode !== null,
-      )
+      await waitFor(async () => canceled.exitCode !== null || canceled.signalCode !== null)
       if (cancelOwner) {
         await waitFor(async () => (await readStarted()).length === 2)
         strictEqual(isRunning(original.backendPid), false)

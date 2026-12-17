@@ -1,14 +1,5 @@
-import type {
-  WorkspaceProgressData,
-  WorkspaceProgressProviderHandle,
-} from '@lvce-editor/api'
-import {
-  executeCommand,
-  registerWorkspaceProgressProvider,
-  showNotification,
-  showQuickInput,
-  showQuickPick,
-} from '@lvce-editor/api'
+import type { WorkspaceProgressData, WorkspaceProgressProviderHandle } from '@lvce-editor/api'
+import { executeCommand, registerWorkspaceProgressProvider, showNotification, showQuickInput, showQuickPick } from '@lvce-editor/api'
 import * as ConnectionMonitor from '../ConnectionMonitor/ConnectionMonitor.ts'
 import * as OutputChannel from '../OutputChannel/OutputChannel.ts'
 import * as RemoteCli from '../RemoteCli/RemoteCli.ts'
@@ -16,39 +7,24 @@ import * as Rpc from '../Rpc/Rpc.ts'
 import * as SshTarget from '../SshTarget/SshTarget.ts'
 import * as WorkspaceConnection from '../WorkspaceConnection/WorkspaceConnection.ts'
 
-export const placeholder =
-  'Enter SSH host (for example user@example.com or ssh -p 2222 user@example.com)'
+export const placeholder = 'Enter SSH host (for example user@example.com or ssh -p 2222 user@example.com)'
 
 export type Log = typeof OutputChannel.log
 export type ShowQuickInput = typeof showQuickInput
 export type ShowQuickPick = typeof showQuickPick
 export type ShowNotification = typeof showNotification
-export type SetWorkspaceUri = (
-  uri: string,
-  backend: WorkspaceBackend,
-) => Promise<void>
+export type SetWorkspaceUri = (uri: string, backend: WorkspaceBackend) => Promise<void>
 export type ExecuteCommand = typeof executeCommand
-export type ConnectToHost = (
-  uri: string,
-  operationId?: number,
-) => Promise<unknown>
-export type CancelConnection = (
-  uri: string,
-  operationId: number,
-) => Promise<void>
+export type ConnectToHost = (uri: string, operationId?: number) => Promise<unknown>
+export type CancelConnection = (uri: string, operationId: number) => Promise<void>
 export type IsProgressCancelled = (id: number) => Promise<boolean>
 export type GetConfiguredHosts = () => Promise<readonly string[]>
 export type Schedule = (callback: () => void) => void
 export type WatchRemoteCli = (workspaceUri: string) => void
-export type StartWorkspaceProgress = (
-  message: string,
-) => Promise<number | undefined>
+export type StartWorkspaceProgress = (message: string) => Promise<number | undefined>
 export type EndWorkspaceProgress = (id: number) => Promise<void>
 type EndWorkspaceProgressOnce = () => Promise<void>
-export type UpdateWorkspaceProgress = (
-  id: number,
-  message: string,
-) => Promise<void>
+export type UpdateWorkspaceProgress = (id: number, message: string) => Promise<void>
 
 const workspaceProgressState: {
   data: WorkspaceProgressData
@@ -125,10 +101,7 @@ const endWorkspaceProgress: EndWorkspaceProgress = async (id) => {
   }
 }
 
-const createEndWorkspaceProgressOnce = (
-  id: number | undefined,
-  endProgress: EndWorkspaceProgress,
-): EndWorkspaceProgressOnce => {
+const createEndWorkspaceProgressOnce = (id: number | undefined, endProgress: EndWorkspaceProgress): EndWorkspaceProgressOnce => {
   let ended = false
   return async () => {
     if (id === undefined || ended) {
@@ -141,10 +114,7 @@ const createEndWorkspaceProgressOnce = (
 
 const endWorkspaceProgressNoop: EndWorkspaceProgressOnce = async () => {}
 
-const updateWorkspaceProgress: UpdateWorkspaceProgress = async (
-  id,
-  message,
-) => {
+const updateWorkspaceProgress: UpdateWorkspaceProgress = async (id, message) => {
   try {
     if (workspaceProgressState.operationId === id) {
       workspaceProgressState.data = { message, status: 'in-progress' }
@@ -176,8 +146,7 @@ const connectWithProgress = async (
   }
   let active = true
   let lastMessage = ''
-  const { promise: cancellation, reject: rejectCancellation } =
-    Promise.withResolvers<never>()
+  const { promise: cancellation, reject: rejectCancellation } = Promise.withResolvers<never>()
   const pollProgress = async (): Promise<void> => {
     while (active) {
       try {
@@ -206,10 +175,7 @@ const connectWithProgress = async (
   }
   const polling = pollProgress()
   try {
-    const value = await Promise.race([
-      connectRemote(uri, progressId),
-      cancellation,
-    ])
+    const value = await Promise.race([connectRemote(uri, progressId), cancellation])
     if (await isCancelled(progressId)) {
       try {
         await cancelRemote(uri, progressId)
@@ -240,12 +206,7 @@ const isWorkspaceSetupCancelled = (error: unknown): boolean => {
 
 const getWorkspaceBackend = (value: unknown): WorkspaceBackend => {
   const backend = value as Partial<WorkspaceBackend> | undefined
-  if (
-    !backend ||
-    typeof backend.url !== 'string' ||
-    typeof backend.token !== 'string' ||
-    typeof backend.workspacePath !== 'string'
-  ) {
+  if (!backend || typeof backend.url !== 'string' || typeof backend.token !== 'string' || typeof backend.workspacePath !== 'string') {
     throw new TypeError('Remote SSH server did not provide a workspace backend')
   }
   return backend as WorkspaceBackend
@@ -253,20 +214,13 @@ const getWorkspaceBackend = (value: unknown): WorkspaceBackend => {
 
 const getErrorMessage = (error: unknown): string => {
   if (error instanceof Error) {
-    const code =
-      'code' in error && typeof error.code === 'string'
-        ? ` (${error.code})`
-        : ''
+    const code = 'code' in error && typeof error.code === 'string' ? ` (${error.code})` : ''
     return `${error.message}${code}`
   }
   return String(error)
 }
 
-const reportError = async (
-  error: unknown,
-  notify: ShowNotification,
-  log: Log,
-): Promise<void> => {
+const reportError = async (error: unknown, notify: ShowNotification, log: Log): Promise<void> => {
   const message = `Failed to connect to SSH target: ${getErrorMessage(error)}`
   await log(`ERROR: ${message}`)
   await notify('error', message)
@@ -280,21 +234,12 @@ export const setRemoteWorkspaceUri = async (
   await execute('Workspace.setUri', workspaceUri)
 }
 
-const waitForConnectionState = (
-  workspaceUri: string,
-  version: number,
-): Promise<unknown> => {
-  return Rpc.invoke(
-    'SshWorkspace.waitForConnectionState',
-    workspaceUri,
-    version,
-  )
+const waitForConnectionState = (workspaceUri: string, version: number): Promise<unknown> => {
+  return Rpc.invoke('SshWorkspace.waitForConnectionState', workspaceUri, version)
 }
 
 const refreshWorkspaceBackend = async (workspaceUri: string): Promise<void> => {
-  WorkspaceConnection.set(
-    getWorkspaceBackend(await connectToHost(workspaceUri)),
-  )
+  WorkspaceConnection.set(getWorkspaceBackend(await connectToHost(workspaceUri)))
 }
 
 const retryConnectionMonitor = (): Promise<void> => {
@@ -377,41 +322,17 @@ export const restore = async (
   let progressId: number | undefined
   let endProgressOnce = endWorkspaceProgressNoop
   try {
-    progressId = await startProgress(
-      'Establishing connection to the Remote SSH host…',
-    )
+    progressId = await startProgress('Establishing connection to the Remote SSH host…')
     endProgressOnce = createEndWorkspaceProgressOnce(progressId, endProgress)
     const startedAt = performance.now()
     await log(`Restoring SSH connection to ${workspaceUri}`)
-    const backend = getWorkspaceBackend(
-      await connectWithProgress(
-        workspaceUri,
-        progressId,
-        connectRemote,
-        updateProgress,
-        cancelRemote,
-        isCancelled,
-      ),
-    )
+    const backend = getWorkspaceBackend(await connectWithProgress(workspaceUri, progressId, connectRemote, updateProgress, cancelRemote, isCancelled))
     if (progressId !== undefined) {
       await updateProgress(progressId, 'Opening Remote SSH workspace…')
     }
-    await openWorkspace(
-      workspaceUri,
-      backend,
-      startedAt,
-      setUri,
-      watchRemoteCli,
-      log,
-      progressId,
-      isCancelled,
-      endProgressOnce,
-    )
+    await openWorkspace(workspaceUri, backend, startedAt, setUri, watchRemoteCli, log, progressId, isCancelled, endProgressOnce)
   } catch (error) {
-    if (
-      isWorkspaceSetupCancelled(error) ||
-      (progressId !== undefined && (await isCancelled(progressId)))
-    ) {
+    if (isWorkspaceSetupCancelled(error) || (progressId !== undefined && (await isCancelled(progressId)))) {
       return
     }
     await reportError(error, notify, log)
@@ -454,11 +375,7 @@ export const prepare = async (
   return prepared
 }
 
-const getConnectionTarget = async (
-  showInput: ShowQuickInput,
-  showPick: ShowQuickPick,
-  getHosts: GetConfiguredHosts,
-): Promise<string | undefined> => {
+const getConnectionTarget = async (showInput: ShowQuickInput, showPick: ShowQuickPick, getHosts: GetConfiguredHosts): Promise<string | undefined> => {
   let hosts: readonly string[]
   try {
     hosts = await getHosts()
@@ -507,28 +424,15 @@ export const connect = async (
   let endProgressOnce = endWorkspaceProgressNoop
   try {
     workspaceUri = SshTarget.toRemoteSshUri(value)
-    progressId = await startProgress(
-      'Establishing connection to the Remote SSH host…',
-    )
+    progressId = await startProgress('Establishing connection to the Remote SSH host…')
     endProgressOnce = createEndWorkspaceProgressOnce(progressId, endProgress)
     await log(`Connecting to SSH host ${workspaceUri}`)
-    backend = getWorkspaceBackend(
-      await connectWithProgress(
-        workspaceUri,
-        progressId,
-        connectRemote,
-        updateProgress,
-        cancelRemote,
-        isCancelled,
-      ),
-    )
+    backend = getWorkspaceBackend(await connectWithProgress(workspaceUri, progressId, connectRemote, updateProgress, cancelRemote, isCancelled))
     if (progressId !== undefined) {
       await updateProgress(progressId, 'Opening Remote SSH workspace…')
     }
   } catch (error) {
-    const cancelled =
-      isWorkspaceSetupCancelled(error) ||
-      (progressId !== undefined && (await isCancelled(progressId)))
+    const cancelled = isWorkspaceSetupCancelled(error) || (progressId !== undefined && (await isCancelled(progressId)))
     if (progressId !== undefined) {
       await endProgressOnce()
     }
@@ -539,17 +443,7 @@ export const connect = async (
     throw error
   }
   schedule(() => {
-    void openWorkspace(
-      workspaceUri,
-      backend,
-      startedAt,
-      setUri,
-      watchRemoteCli,
-      log,
-      progressId,
-      isCancelled,
-      endProgressOnce,
-    )
+    void openWorkspace(workspaceUri, backend, startedAt, setUri, watchRemoteCli, log, progressId, isCancelled, endProgressOnce)
       .catch((error) => {
         if (!isWorkspaceSetupCancelled(error)) {
           return reportError(error, notify, log)

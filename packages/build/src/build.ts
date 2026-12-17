@@ -18,14 +18,8 @@ fs.rmSync(webOutdir, { force: true, recursive: true })
 fs.mkdirSync(webBundleDirectory, { recursive: true })
 fs.copyFileSync(path.join(root, 'README.md'), path.join(outdir, 'README.md'))
 fs.copyFileSync(path.join(root, 'README.md'), path.join(webOutdir, 'README.md'))
-fs.copyFileSync(
-  path.join(extension, 'extension.json'),
-  path.join(outdir, 'extension.json'),
-)
-fs.copyFileSync(
-  path.join(webExtension, 'extension.json'),
-  path.join(webOutdir, 'extension.json'),
-)
+fs.copyFileSync(path.join(extension, 'extension.json'), path.join(outdir, 'extension.json'))
+fs.copyFileSync(path.join(webExtension, 'extension.json'), path.join(webOutdir, 'extension.json'))
 
 const server = await buildServer()
 

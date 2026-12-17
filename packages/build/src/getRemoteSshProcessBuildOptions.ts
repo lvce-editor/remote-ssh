@@ -23,9 +23,7 @@ export const getRemoteSshProcessBuildOptions = ({
   },
   bundle: true,
   define,
-  entryPoints: [
-    path.join(root, 'packages', 'node', 'src', 'remoteSshProcess.ts'),
-  ],
+  entryPoints: [path.join(root, 'packages', 'node', 'src', 'remoteSshProcess.ts')],
   external: ['electron', 'node:*'],
   format: 'esm',
   outfile: path.join(outdir, 'remoteSshProcess.js'),

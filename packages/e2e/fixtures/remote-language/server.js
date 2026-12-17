@@ -15,9 +15,7 @@ await NodeRpcProcess.create({
         .getPreEmitDiagnostics(program)
         .filter((item) => item.file?.fileName === fileName)
         .map((item) => {
-          const position = item.file.getLineAndCharacterOfPosition(
-            item.start || 0,
-          )
+          const position = item.file.getLineAndCharacterOfPosition(item.start || 0)
           return {
             code: item.code,
             columnIndex: position.character,

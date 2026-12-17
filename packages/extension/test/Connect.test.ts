@@ -14,16 +14,12 @@ afterEach(() => {
 
 const log = jest.fn(async (_message: string) => {})
 
-const connect = (
-  ...args: Parameters<typeof connectWithLogging>
-): Promise<void> => {
+const connect = (...args: Parameters<typeof connectWithLogging>): Promise<void> => {
   args[10] = log
   return connectWithLogging(...args)
 }
 
-const restore = (
-  ...args: Parameters<typeof restoreWithLogging>
-): Promise<void> => {
+const restore = (...args: Parameters<typeof restoreWithLogging>): Promise<void> => {
   args[7] = log
   return restoreWithLogging(...args)
 }
@@ -39,23 +35,13 @@ const backend = {
 }
 
 test('keeps remote URIs and transport credentials inside the extension', async () => {
-  const execute = jest.fn<
-    (id: string, ...args: readonly unknown[]) => Promise<unknown>
-  >(async () => {})
-  await setRemoteWorkspaceUri(
-    'remote-ssh://user@example.com/work',
-    backend,
-    execute,
-  )
-  expect(execute.mock.calls).toEqual([
-    ['Workspace.setUri', 'remote-ssh://user@example.com/work'],
-  ])
+  const execute = jest.fn<(id: string, ...args: readonly unknown[]) => Promise<unknown>>(async () => {})
+  await setRemoteWorkspaceUri('remote-ssh://user@example.com/work', backend, execute)
+  expect(execute.mock.calls).toEqual([['Workspace.setUri', 'remote-ssh://user@example.com/work']])
 })
 
 test('cancellation leaves the workspace unchanged', async () => {
-  const showInput = jest.fn(
-    async (_options?: { readonly placeholder?: string }) => undefined,
-  )
+  const showInput = jest.fn(async (_options?: { readonly placeholder?: string }) => undefined)
   const setUri = jest.fn(async (_uri: string) => {})
   const connectRemote = jest.fn(async (_uri: string) => {})
   const getHosts = jest.fn(async () => [] as readonly string[])
@@ -67,20 +53,17 @@ test('cancellation leaves the workspace unchanged', async () => {
   expect(setUri).not.toHaveBeenCalled()
 })
 
-test.each(['', ' '.repeat(3), '\n\t'])(
-  'blank input %p leaves the workspace unchanged',
-  async (value) => {
-    const showInput = jest.fn(async () => value)
-    const setUri = jest.fn(async (_uri: string) => {})
-    const connectRemote = jest.fn(async (_uri: string) => {})
-    const getHosts = jest.fn(async () => [] as readonly string[])
+test.each(['', ' '.repeat(3), '\n\t'])('blank input %p leaves the workspace unchanged', async (value) => {
+  const showInput = jest.fn(async () => value)
+  const setUri = jest.fn(async (_uri: string) => {})
+  const connectRemote = jest.fn(async (_uri: string) => {})
+  const getHosts = jest.fn(async () => [] as readonly string[])
 
-    await connect(showInput, setUri, connectRemote, undefined, getHosts)
+  await connect(showInput, setUri, connectRemote, undefined, getHosts)
 
-    expect(connectRemote).not.toHaveBeenCalled()
-    expect(setUri).not.toHaveBeenCalled()
-  },
-)
+  expect(connectRemote).not.toHaveBeenCalled()
+  expect(setUri).not.toHaveBeenCalled()
+})
 
 test('connects and switches to the remote backend', async () => {
   jest.useFakeTimers({
@@ -92,45 +75,24 @@ test('connects and switches to the remote backend', async () => {
   const getHosts = jest.fn(async () => [] as readonly string[])
   const watchRemoteCli = jest.fn((_uri: string) => {})
 
-  await connect(
-    showInput,
-    setUri,
-    connectRemote,
-    (callback) => callback(),
-    getHosts,
-    undefined,
-    watchRemoteCli,
-  )
+  await connect(showInput, setUri, connectRemote, (callback) => callback(), getHosts, undefined, watchRemoteCli)
 
   expect(connectRemote).toHaveBeenCalledWith('remote-ssh://user@example.com/')
   await jest.advanceTimersByTimeAsync(0)
-  expect(setUri.mock.calls).toContainEqual([
-    'remote-ssh://user@example.com/',
-    backend,
-  ])
+  expect(setUri.mock.calls).toContainEqual(['remote-ssh://user@example.com/', backend])
   expect(watchRemoteCli).toHaveBeenCalledWith('remote-ssh://user@example.com/')
 })
 
 test('restores a directly opened remote workspace backend', async () => {
   const rootBackend = { ...backend, workspacePath: '/' }
-  const setUri = jest.fn(
-    async (_uri: string, _workspaceBackend: typeof backend) => {},
-  )
+  const setUri = jest.fn(async (_uri: string, _workspaceBackend: typeof backend) => {})
   const connectRemote = jest.fn(async (_uri: string) => rootBackend)
   const watchRemoteCli = jest.fn((_uri: string) => {})
 
-  await restore(
-    'remote-ssh://user@example.com/',
-    setUri,
-    connectRemote,
-    watchRemoteCli,
-  )
+  await restore('remote-ssh://user@example.com/', setUri, connectRemote, watchRemoteCli)
 
   expect(connectRemote).toHaveBeenCalledWith('remote-ssh://user@example.com/')
-  expect(setUri).toHaveBeenCalledWith(
-    'remote-ssh://user@example.com/',
-    rootBackend,
-  )
+  expect(setUri).toHaveBeenCalledWith('remote-ssh://user@example.com/', rootBackend)
   expect(watchRemoteCli).toHaveBeenCalledWith('remote-ssh://user@example.com/')
 })
 
@@ -153,26 +115,17 @@ test('reports connection and workspace opening stages during restore', async () 
     async () => false,
   )
 
-  expect(startProgress).toHaveBeenCalledWith(
-    'Establishing connection to the Remote SSH host…',
-  )
-  expect(updateProgress).toHaveBeenCalledWith(
-    7,
-    'Opening Remote SSH workspace…',
-  )
+  expect(startProgress).toHaveBeenCalledWith('Establishing connection to the Remote SSH host…')
+  expect(updateProgress).toHaveBeenCalledWith(7, 'Opening Remote SSH workspace…')
 })
 
 test('closing workspace progress cancels setup without reporting a connection error', async () => {
   const startProgress = jest.fn(async (_message: string) => 42)
   const cancelRemote = jest.fn(async (_uri: string, _id: number) => {})
   const updateProgress = jest.fn(async (_id: number, _message: string) => {})
-  const showNotification = jest.fn(
-    async (_type: NotificationType, _message: string) => {},
-  )
+  const showNotification = jest.fn(async (_type: NotificationType, _message: string) => {})
   const setUri = jest.fn(async (_uri: string) => {})
-  const connectRemote = jest.fn(
-    async (_uri: string, _id?: number) => new Promise(() => {}),
-  )
+  const connectRemote = jest.fn(async (_uri: string, _id?: number) => new Promise(() => {}))
 
   await restoreWithLogging(
     'remote-ssh://user@example.com/',
@@ -188,10 +141,7 @@ test('closing workspace progress cancels setup without reporting a connection er
     async (id) => id === 42,
   )
 
-  expect(cancelRemote).toHaveBeenCalledWith(
-    'remote-ssh://user@example.com/',
-    42,
-  )
+  expect(cancelRemote).toHaveBeenCalledWith('remote-ssh://user@example.com/', 42)
   expect(setUri).not.toHaveBeenCalled()
   expect(showNotification).not.toHaveBeenCalled()
 })
@@ -205,12 +155,7 @@ test('starts watching remote CLI requests before restoring the workspace', async
   })
   const connectRemote = jest.fn(async () => rootBackend)
 
-  await restore(
-    'remote-ssh://user@example.com/',
-    setUri,
-    connectRemote,
-    watchRemoteCli,
-  )
+  await restore('remote-ssh://user@example.com/', setUri, connectRemote, watchRemoteCli)
 
   expect(watcherWasActive).toBe(true)
 })
@@ -225,15 +170,7 @@ test('starts watching remote CLI requests before switching workspaces', async ()
   const connectRemote = jest.fn(async () => backend)
   const getHosts = jest.fn(async () => [] as readonly string[])
 
-  await connect(
-    showInput,
-    setUri,
-    connectRemote,
-    (callback) => callback(),
-    getHosts,
-    undefined,
-    watchRemoteCli,
-  )
+  await connect(showInput, setUri, connectRemote, (callback) => callback(), getHosts, undefined, watchRemoteCli)
   await Promise.resolve()
 
   expect(watcherWasActive).toBe(true)
@@ -246,30 +183,14 @@ test('reports SSH connection failures without switching workspaces', async () =>
     throw new Error('connection failed')
   })
   const getHosts = jest.fn(async () => [] as readonly string[])
-  const showNotification = jest.fn(
-    async (_type: NotificationType, _message: string) => {},
-  )
+  const showNotification = jest.fn(async (_type: NotificationType, _message: string) => {})
 
-  await expect(
-    connect(
-      showInput,
-      setUri,
-      connectRemote,
-      undefined,
-      getHosts,
-      undefined,
-      undefined,
-      showNotification,
-    ),
-  ).rejects.toThrow('connection failed')
-  expect(showNotification).toHaveBeenCalledWith(
-    'error',
-    'Failed to connect to SSH target: connection failed',
+  await expect(connect(showInput, setUri, connectRemote, undefined, getHosts, undefined, undefined, showNotification)).rejects.toThrow(
+    'connection failed',
   )
+  expect(showNotification).toHaveBeenCalledWith('error', 'Failed to connect to SSH target: connection failed')
   expect(setUri).not.toHaveBeenCalled()
-  expect(log).toHaveBeenLastCalledWith(
-    'ERROR: Failed to connect to SSH target: connection failed',
-  )
+  expect(log).toHaveBeenLastCalledWith('ERROR: Failed to connect to SSH target: connection failed')
 })
 
 test('reports invalid SSH targets without starting a connection', async () => {
@@ -277,26 +198,12 @@ test('reports invalid SSH targets without starting a connection', async () => {
   const setUri = jest.fn(async (_uri: string) => {})
   const connectRemote = jest.fn(async (_uri: string) => backend)
   const getHosts = jest.fn(async () => [] as readonly string[])
-  const showNotification = jest.fn(
-    async (_type: NotificationType, _message: string) => {},
-  )
+  const showNotification = jest.fn(async (_type: NotificationType, _message: string) => {})
 
-  await expect(
-    connect(
-      showInput,
-      setUri,
-      connectRemote,
-      undefined,
-      getHosts,
-      undefined,
-      undefined,
-      showNotification,
-    ),
-  ).rejects.toThrow('Unsupported SSH option or argument: -i')
-  expect(showNotification).toHaveBeenCalledWith(
-    'error',
-    'Failed to connect to SSH target: Unsupported SSH option or argument: -i',
+  await expect(connect(showInput, setUri, connectRemote, undefined, getHosts, undefined, undefined, showNotification)).rejects.toThrow(
+    'Unsupported SSH option or argument: -i',
   )
+  expect(showNotification).toHaveBeenCalledWith('error', 'Failed to connect to SSH target: Unsupported SSH option or argument: -i')
   expect(connectRemote).not.toHaveBeenCalled()
   expect(setUri).not.toHaveBeenCalled()
 })
@@ -311,14 +218,7 @@ test('shows SSH config hosts and accepts a selected host', async () => {
   const connectRemote = jest.fn(async (_uri: string) => backend)
   const getHosts = jest.fn(async () => ['work', 'staging'])
 
-  await connect(
-    showInput,
-    setUri,
-    connectRemote,
-    (callback) => callback(),
-    getHosts,
-    showPick,
-  )
+  await connect(showInput, setUri, connectRemote, (callback) => callback(), getHosts, showPick)
 
   expect(showInput).not.toHaveBeenCalled()
   expect(showPick).toHaveBeenCalledWith({
@@ -341,14 +241,7 @@ test('accepts a free-form target while showing SSH config hosts', async () => {
   const connectRemote = jest.fn(async (_uri: string) => backend)
   const getHosts = jest.fn(async () => ['work'])
 
-  await connect(
-    showInput,
-    setUri,
-    connectRemote,
-    (callback) => callback(),
-    getHosts,
-    showPick,
-  )
+  await connect(showInput, setUri, connectRemote, (callback) => callback(), getHosts, showPick)
 
   expect(connectRemote).toHaveBeenCalledWith('remote-ssh://user@example.com/')
 })
@@ -375,14 +268,7 @@ test('falls back to free-form input when configured hosts cannot be read', async
     throw new Error('RPC unavailable')
   })
 
-  await connect(
-    showInput,
-    setUri,
-    connectRemote,
-    (callback) => callback(),
-    getHosts,
-    showPick,
-  )
+  await connect(showInput, setUri, connectRemote, (callback) => callback(), getHosts, showPick)
 
   expect(showInput).toHaveBeenCalledWith({ placeholder })
   expect(showPick).not.toHaveBeenCalled()
@@ -390,13 +276,8 @@ test('falls back to free-form input when configured hosts cannot be read', async
 })
 
 test('reports a failed restore with its diagnostic code', async () => {
-  const error = Object.assign(
-    new Error('SSH connected, but the server failed to start'),
-    { code: 'E_SSH_SERVER_START_FAILED' },
-  )
-  const notify = jest.fn(
-    async (_type: NotificationType, _message: string) => {},
-  )
+  const error = Object.assign(new Error('SSH connected, but the server failed to start'), { code: 'E_SSH_SERVER_START_FAILED' })
+  const notify = jest.fn(async (_type: NotificationType, _message: string) => {})
   await expect(
     restore(
       'remote-ssh://host/',
@@ -415,13 +296,8 @@ test('reports a failed restore with its diagnostic code', async () => {
 })
 
 test('reports a missing Remote SSH folder without exposing its errno details', async () => {
-  const error = Object.assign(
-    new Error('Remote SSH folder not found: /home/user/project'),
-    { code: 'E_REMOTE_FOLDER_NOT_FOUND' },
-  )
-  const notify = jest.fn(
-    async (_type: NotificationType, _message: string) => {},
-  )
+  const error = Object.assign(new Error('Remote SSH folder not found: /home/user/project'), { code: 'E_REMOTE_FOLDER_NOT_FOUND' })
+  const notify = jest.fn(async (_type: NotificationType, _message: string) => {})
   const setUri = jest.fn(async (_uri: string) => {})
   const endProgress = jest.fn(async (_id: number) => {})
   await expect(
@@ -450,9 +326,7 @@ test('reports failure while switching to an already connected workspace', async 
   jest.useFakeTimers({
     doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
   })
-  const notify = jest.fn(
-    async (_type: NotificationType, _message: string) => {},
-  )
+  const notify = jest.fn(async (_type: NotificationType, _message: string) => {})
   const error = new Error('Remote backend disconnected')
   await connect(
     async () => 'host',
@@ -467,18 +341,9 @@ test('reports failure while switching to an already connected workspace', async 
     notify,
   )
   await jest.advanceTimersByTimeAsync(0)
-  expect(notify).toHaveBeenCalledWith(
-    'error',
-    'Failed to connect to SSH target: Remote backend disconnected',
-  )
-  expect(log).toHaveBeenLastCalledWith(
-    'ERROR: Failed to connect to SSH target: Remote backend disconnected',
-  )
-  expect(
-    log.mock.calls.some(([line]) =>
-      line.startsWith('Connected to SSH workspace'),
-    ),
-  ).toBe(false)
+  expect(notify).toHaveBeenCalledWith('error', 'Failed to connect to SSH target: Remote backend disconnected')
+  expect(log).toHaveBeenLastCalledWith('ERROR: Failed to connect to SSH target: Remote backend disconnected')
+  expect(log.mock.calls.some(([line]) => line.startsWith('Connected to SSH workspace'))).toBe(false)
 })
 
 test('logs elapsed time only after the workspace is open', async () => {
@@ -505,9 +370,7 @@ test('logs elapsed time only after the workspace is open', async () => {
     now.mockReturnValue(1734)
     resolve()
     await finished
-    expect(log).toHaveBeenLastCalledWith(
-      'Connected to SSH workspace remote-ssh://host/ in 1634 ms',
-    )
+    expect(log).toHaveBeenLastCalledWith('Connected to SSH workspace remote-ssh://host/ in 1634 ms')
   } finally {
     resolve()
     now.mockRestore()
@@ -543,20 +406,13 @@ test('ends workspace progress before switching workspaces', async () => {
   await jest.advanceTimersByTimeAsync(200)
   await connecting
 
-  expect(startProgress).toHaveBeenCalledWith(
-    'Establishing connection to the Remote SSH host…',
-  )
+  expect(startProgress).toHaveBeenCalledWith('Establishing connection to the Remote SSH host…')
   expect(connectRemote).toHaveBeenCalled()
-  expect(updateProgress).toHaveBeenCalledWith(
-    42,
-    'Opening Remote SSH workspace…',
-  )
+  expect(updateProgress).toHaveBeenCalledWith(42, 'Opening Remote SSH workspace…')
   await jest.advanceTimersByTimeAsync(0)
   expect(setUri).toHaveBeenCalled()
   expect(endProgress).toHaveBeenCalledWith(42)
-  expect(endProgress.mock.invocationCallOrder[0]).toBeLessThan(
-    setUri.mock.invocationCallOrder[0],
-  )
+  expect(endProgress.mock.invocationCallOrder[0]).toBeLessThan(setUri.mock.invocationCallOrder[0])
 })
 
 test('clears workspace progress when connection fails', async () => {

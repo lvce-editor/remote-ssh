@@ -62,9 +62,7 @@ const parseCommand = (value: string): { destination: string; port: string } => {
   return { destination, port }
 }
 
-const splitRemotePath = (
-  destination: string,
-): { authority: string; path: string } => {
+const splitRemotePath = (destination: string): { authority: string; path: string } => {
   const match = /^(.*):(\/.*)$/.exec(destination)
   if (!match) {
     return { authority: destination, path: '/' }

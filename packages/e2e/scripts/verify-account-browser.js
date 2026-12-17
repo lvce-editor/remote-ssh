@@ -25,24 +25,14 @@ export const verifyAccountBrowser = async (context, contextOptions) => {
           })
         const anonymous = await post('/auth/account', '')
         const pairing = await post('/auth/pair', authorization)
-        const anonymousTicket = await post(
-          '/auth/websocket-ticket?process=file-system-process',
-          '',
-        )
+        const anonymousTicket = await post('/auth/websocket-ticket?process=file-system-process', '')
         const response = await post('/auth/account', authorization)
-        if (!response.ok)
-          throw new Error(`Account exchange failed (${response.status})`)
+        if (!response.ok) throw new Error(`Account exchange failed (${response.status})`)
         const session = await response.json()
         const replay = await post('/auth/account', authorization)
-        const ticketResponse = await post(
-          '/auth/websocket-ticket?process=file-system-process',
-          session.sessionToken,
-        )
+        const ticketResponse = await post('/auth/websocket-ticket?process=file-system-process', session.sessionToken)
         const { ticket } = await ticketResponse.json()
-        const url = new URL(
-          '/websocket/file-system-process',
-          session.websocketUrl,
-        )
+        const url = new URL('/websocket/file-system-process', session.websocketUrl)
         url.searchParams.set('ticket', ticket)
         const type = await new Promise((resolve, reject) => {
           const socket = new WebSocket(url)

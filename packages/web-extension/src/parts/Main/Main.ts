@@ -47,14 +47,7 @@ export const activate = async (): Promise<void> => {
       id: 'remote-server.prepareWorkspace',
     })
     registerCommand({
-      execute: (hostname?: string) =>
-        RemoteServerConnect.connectAccount(
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          hostname,
-        ),
+      execute: (hostname?: string) => RemoteServerConnect.connectAccount(undefined, undefined, undefined, undefined, hostname),
       id: 'remote-server.connectAccount',
     })
     registerCommand({
@@ -100,10 +93,7 @@ export const activate = async (): Promise<void> => {
         try {
           await RemoteServerConnection.releaseWorkspace(uri)
         } catch {
-          await showNotification(
-            'warning',
-            'Disconnected locally. Remote revocation failed; run revoke-web on the server.',
-          )
+          await showNotification('warning', 'Disconnected locally. Remote revocation failed; run revoke-web on the server.')
         }
       },
       id: 'remote-server.releaseWorkspace',
@@ -119,22 +109,17 @@ export const activate = async (): Promise<void> => {
     })
     registerCommand({
       execute: async () => {
-        if (!RemoteServerConnection.getOptions())
-          await RemoteServerConnection.restore()
+        if (!RemoteServerConnection.getOptions()) await RemoteServerConnection.restore()
         return showNotification('info', RemoteServerConnection.getStatus())
       },
       id: 'remote-server.status',
     })
     registerCommand({
-      execute: (pairingUrl?: string) =>
-        pairingUrl
-          ? RemoteServerConnect.connectWithPairingUrl(pairingUrl)
-          : RemoteServerConnect.connect(),
+      execute: (pairingUrl?: string) => (pairingUrl ? RemoteServerConnect.connectWithPairingUrl(pairingUrl) : RemoteServerConnect.connect()),
       id: 'remote-server.connect',
     })
     registerCommand({
-      execute: (type: string, params: Readonly<Record<string, string>> = {}) =>
-        RemoteServerConnection.getWebSocketUrl(type, params),
+      execute: (type: string, params: Readonly<Record<string, string>> = {}) => RemoteServerConnection.getWebSocketUrl(type, params),
       id: RemoteServerConnection.commandId,
     })
   } catch (error) {

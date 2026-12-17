@@ -92,9 +92,7 @@ for (const invalid of [
 }
 
 test('explicit disconnect revokes access and removes the saved session', async () => {
-  const fetch = jest
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(Response.json({}))
+  const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}))
   const values = configure()
   const paired = options()
   Connection.set(paired)
@@ -102,32 +100,23 @@ test('explicit disconnect revokes access and removes the saved session', async (
   await Connection.revoke()
   expect(values.size).toBe(0)
   expect(Connection.getOptions()).toBeUndefined()
-  expect(fetch).toHaveBeenCalledWith(
-    new URL('https://remote.example/auth/revoke'),
-    expect.anything(),
-  )
+  expect(fetch).toHaveBeenCalledWith(new URL('https://remote.example/auth/revoke'), expect.anything())
 })
 
 test('server rejection removes the saved session so reload cannot resurrect it', async () => {
-  jest
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(Response.json({}, { status: 401 }))
+  jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}, { status: 401 }))
   const values = configure()
   const paired = options()
   Connection.set(paired)
   await Session.save(paired)
-  await expect(
-    Connection.getWebSocketUrl('file-system-process'),
-  ).rejects.toThrow('HTTP 401')
+  await expect(Connection.getWebSocketUrl('file-system-process')).rejects.toThrow('HTTP 401')
   expect(values.size).toBe(0)
   await Connection.restore()
   expect(Connection.getOptions()).toBeUndefined()
 })
 
 test('disconnect still revokes remotely when clearing browser storage fails', async () => {
-  const fetch = jest
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(Response.json({}))
+  const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}))
   Session.configure({
     deleteSecret: async () => {
       throw new Error('Storage unavailable')
@@ -138,10 +127,7 @@ test('disconnect still revokes remotely when clearing browser storage fails', as
   Connection.set(options())
   try {
     await Connection.revoke()
-    expect(fetch).toHaveBeenCalledWith(
-      new URL('https://remote.example/auth/revoke'),
-      expect.anything(),
-    )
+    expect(fetch).toHaveBeenCalledWith(new URL('https://remote.example/auth/revoke'), expect.anything())
     expect(Connection.getOptions()).toBeUndefined()
   } finally {
     Session.configure(undefined)

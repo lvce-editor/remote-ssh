@@ -13,10 +13,7 @@ import * as Reconnect from '../Reconnect/Reconnect.ts'
 import { RemoteSshError } from '../RemoteSshError/RemoteSshError.ts'
 import * as ServerCompatibility from '../ServerCompatibility/ServerCompatibility.ts'
 import { installServer } from '../ServerInstaller/ServerInstaller.ts'
-import {
-  manifest,
-  type ServerManifest,
-} from '../ServerManifest/ServerManifest.ts'
+import { manifest, type ServerManifest } from '../ServerManifest/ServerManifest.ts'
 import * as SshProcessRegistry from '../SshProcessRegistry/SshProcessRegistry.ts'
 import * as WorkspaceBackendRpc from '../WorkspaceBackendRpc/WorkspaceBackendRpc.ts'
 
@@ -45,23 +42,11 @@ interface OpenMessage extends OpenRequest {
 
 export interface Connection {
   readonly dispose?: () => Promise<void>
-  readonly forwardPort: (
-    workspacePath: string,
-    remotePort: number,
-  ) => Promise<ForwardedPort>
-  readonly getForwardedPorts: (
-    workspacePath: string,
-  ) => Promise<readonly ForwardedPort[]>
+  readonly forwardPort: (workspacePath: string, remotePort: number) => Promise<ForwardedPort>
+  readonly getForwardedPorts: (workspacePath: string) => Promise<readonly ForwardedPort[]>
   readonly getWorkspaceBackend: () => Promise<WorkspaceBackend>
-  readonly invokeBackend: (
-    type: string,
-    method: string,
-    params: readonly unknown[],
-  ) => Promise<unknown>
-  readonly stopForwardPort: (
-    workspacePath: string,
-    remotePort: number,
-  ) => Promise<void>
+  readonly invokeBackend: (type: string, method: string, params: readonly unknown[]) => Promise<unknown>
+  readonly stopForwardPort: (workspacePath: string, remotePort: number) => Promise<void>
   readonly waitForOpenRequest: () => Promise<OpenRequest>
 }
 
@@ -76,12 +61,7 @@ export interface WorkspaceBackend {
   readonly workspacePath?: string
 }
 
-export type InvokeBackend = (
-  location: RemoteLocation,
-  type: string,
-  method: string,
-  ...params: readonly unknown[]
-) => Promise<unknown>
+export type InvokeBackend = (location: RemoteLocation, type: string, method: string, ...params: readonly unknown[]) => Promise<unknown>
 
 const connectedMarker = '__LVCE_REMOTE_SSH_CONNECTED__'
 const serverStartingMarker = '__LVCE_REMOTE_SSH_STARTING__'
@@ -89,10 +69,7 @@ const remoteLogPath = `${process.env.LVCE_REMOTE_SSH_REMOTE_ROOT || '$HOME/.lvce
 
 const installRequiredMarker = '__LVCE_REMOTE_SSH_INSTALL_REQUIRED__'
 const installedServerMarker = '__LVCE_REMOTE_SSH_USING_INSTALLED__'
-const sshExecutable =
-  process.platform === 'win32'
-    ? 'C:\\Windows\\System32\\OpenSSH\\ssh.exe'
-    : '/usr/bin/ssh'
+const sshExecutable = process.platform === 'win32' ? 'C:\\Windows\\System32\\OpenSSH\\ssh.exe' : '/usr/bin/ssh'
 
 type OnClose = (error?: Error) => void
 
@@ -114,10 +91,7 @@ export const configure = (updateMode: unknown): void => {
   state.updateMode = updateMode === 'foreground' ? 'foreground' : 'background'
 }
 
-const setConnectionProgress = (
-  location: RemoteLocation,
-  message: string,
-): void => {
+const setConnectionProgress = (location: RemoteLocation, message: string): void => {
   connectionProgress.set(location.identity, message)
 }
 
@@ -127,9 +101,7 @@ export const getConnectionProgress = (location: RemoteLocation): string => {
 
 class InstallRequiredError extends Error {}
 
-const getInstallProgressMessage = (
-  selectedManifest: ServerManifest,
-): string => {
+const getInstallProgressMessage = (selectedManifest: ServerManifest): string => {
   return `Installing the LVCE Editor server… (${selectedManifest.serverVersion})`
 }
 
@@ -141,18 +113,11 @@ const getPortArgs = (location: RemoteLocation): readonly string[] => {
   return location.port ? ['-p', location.port] : []
 }
 
-const getRemoteCommand = (
-  selectedManifest: ServerManifest = manifest,
-  allowCompatible = false,
-): string => {
+const getRemoteCommand = (selectedManifest: ServerManifest = manifest, allowCompatible = false): string => {
   const configuredRoot = process.env.LVCE_REMOTE_SSH_REMOTE_ROOT
-  const root = configuredRoot
-    ? escapeShell(configuredRoot)
-    : '"$HOME/.lvce-server"'
+  const root = configuredRoot ? escapeShell(configuredRoot) : '"$HOME/.lvce-server"'
   const configuredBackend = process.env.LVCE_REMOTE_SSH_BACKEND_SCRIPT
-  const backendEnvironment = configuredBackend
-    ? ` LVCE_REMOTE_SSH_BACKEND_SCRIPT=${escapeShell(configuredBackend)}`
-    : ''
+  const backendEnvironment = configuredBackend ? ` LVCE_REMOTE_SSH_BACKEND_SCRIPT=${escapeShell(configuredBackend)}` : ''
   const discovery = allowCompatible
     ? `if [ -x "$runtime" ] && [ ! -f "$server" ]; then installed="$("$runtime" -e ${escapeShell(ServerCompatibility.discoveryScript)} "$root" ${escapeShell(selectedManifest.serverVersion)} 2>/dev/null)"; if [ -n "$installed" ]; then server="$root/servers/$installed/lvce-remote-ssh-server.mjs"; printf '${installedServerMarker}\\n'; fi; fi; `
     : ''
@@ -160,21 +125,11 @@ const getRemoteCommand = (
 }
 
 const getControlPath = (location: RemoteLocation): string => {
-  const hash = createHash('sha256')
-    .update(location.identity)
-    .digest('hex')
-    .slice(0, 16)
-  return path.join(
-    tmpdir(),
-    `lvce-remote-ssh-${process.pid}-${hash}-${state.nextConnectionId++}.sock`,
-  )
+  const hash = createHash('sha256').update(location.identity).digest('hex').slice(0, 16)
+  return path.join(tmpdir(), `lvce-remote-ssh-${process.pid}-${hash}-${state.nextConnectionId++}.sock`)
 }
 
-const getSshArgs = (
-  location: RemoteLocation,
-  controlPath = getControlPath(location),
-  allowCompatible = false,
-): readonly string[] => {
+const getSshArgs = (location: RemoteLocation, controlPath = getControlPath(location), allowCompatible = false): readonly string[] => {
   return [
     '-M',
     '-S',
@@ -218,9 +173,7 @@ const getAvailablePort = async (): Promise<number> => {
     throw new Error('Failed to allocate a local Remote SSH forwarding port')
   }
   const { port } = address
-  await new Promise<void>((resolve, reject) =>
-    server.close((error) => (error ? reject(error) : resolve())),
-  )
+  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
   return port
 }
 
@@ -230,12 +183,7 @@ const validatePort = (port: number): void => {
   }
 }
 
-const addForward = async (
-  location: RemoteLocation,
-  controlPath: string,
-  localPort: number,
-  remotePort: number,
-): Promise<void> => {
+const addForward = async (location: RemoteLocation, controlPath: string, localPort: number, remotePort: number): Promise<void> => {
   const child = SshProcessRegistry.register(
     spawn(
       sshExecutable,
@@ -263,10 +211,7 @@ const addForward = async (
     child.once('close', resolve)
   })
   if (code !== 0) {
-    throw new Error(
-      Buffer.concat(stderr).toString('utf8').trim() ||
-        `Failed to forward the remote workspace backend (status ${code})`,
-    )
+    throw new Error(Buffer.concat(stderr).toString('utf8').trim() || `Failed to forward the remote workspace backend (status ${code})`)
   }
 }
 
@@ -280,18 +225,7 @@ const runForwardControl = async (
   const child = SshProcessRegistry.register(
     spawn(
       sshExecutable,
-      [
-        '-S',
-        controlPath,
-        '-O',
-        operation,
-        '-o',
-        'ExitOnForwardFailure=yes',
-        '-L',
-        `127.0.0.1:${localPort}:127.0.0.1:${remotePort}`,
-        '--',
-        target,
-      ],
+      ['-S', controlPath, '-O', operation, '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${localPort}:127.0.0.1:${remotePort}`, '--', target],
       { stdio: ['ignore', 'pipe', 'pipe'] },
     ),
   )
@@ -304,27 +238,17 @@ const runForwardControl = async (
     child.once('close', resolve)
   })
   if (code !== 0) {
-    throw new Error(
-      Buffer.concat(stderr).toString('utf8').trim() ||
-        `Failed to ${operation} Remote SSH port ${remotePort} (status ${code})`,
-    )
+    throw new Error(Buffer.concat(stderr).toString('utf8').trim() || `Failed to ${operation} Remote SSH port ${remotePort} (status ${code})`)
   }
 }
 
-const stopMaster = async (
-  controlPath: string,
-  target: string,
-): Promise<void> => {
+const stopMaster = async (controlPath: string, target: string): Promise<void> => {
   // Failed attempts must not leave the persistent master (and its forwarding ports) alive.
-  const child = spawn(
-    sshExecutable,
-    ['-S', controlPath, '-O', 'exit', '--', target],
-    {
-      killSignal: 'SIGKILL',
-      stdio: 'ignore',
-      timeout: 3000,
-    },
-  )
+  const child = spawn(sshExecutable, ['-S', controlPath, '-O', 'exit', '--', target], {
+    killSignal: 'SIGKILL',
+    stdio: 'ignore',
+    timeout: 3000,
+  })
   await new Promise<void>((resolve) => {
     child.once('error', () => resolve())
     child.once('close', () => resolve())
@@ -339,10 +263,7 @@ class RemoteConnection implements Connection {
   private usingInstalled = false
   private stage: ConnectionError.Stage = 'connect'
   private closeError: Error | undefined
-  private readonly backendRpcs = new Map<
-    string,
-    WorkspaceBackendRpc.WorkspaceBackendRpc
-  >()
+  private readonly backendRpcs = new Map<string, WorkspaceBackendRpc.WorkspaceBackendRpc>()
   private readonly child: ChildProcessWithoutNullStreams
   private readonly childClosed: Promise<void>
   private childHasClosed = false
@@ -440,20 +361,10 @@ class RemoteConnection implements Connection {
     }
     this.closed = true
     if (this.usingInstalled && !this.isReady && !this.signal.aborted) {
-      error = new InstallRequiredError(
-        'Installed Remote SSH server is unavailable',
-      )
+      error = new InstallRequiredError('Installed Remote SSH server is unavailable')
     }
-    if (
-      !(error instanceof InstallRequiredError) &&
-      !(error instanceof RemoteSshError)
-    ) {
-      error = ConnectionError.create(
-        this.location.target,
-        this.stage,
-        error,
-        remoteLogPath,
-      )
+    if (!(error instanceof InstallRequiredError) && !(error instanceof RemoteSshError)) {
+      error = ConnectionError.create(this.location.target, this.stage, error, remoteLogPath)
     }
     this.closeError = error
     clearTimeout(this.readyTimeout)
@@ -488,18 +399,11 @@ class RemoteConnection implements Connection {
   }
 
   private isCompatibleVersion(version: string): boolean {
-    return (
-      version === manifest.serverVersion ||
-      (this.allowCompatible &&
-        ServerCompatibility.isCompatible(version, manifest.serverVersion))
-    )
+    return version === manifest.serverVersion || (this.allowCompatible && ServerCompatibility.isCompatible(version, manifest.serverVersion))
   }
 
   private getIncompatibleError(version: string): Error {
-    if (this.allowCompatible && version !== manifest.serverVersion)
-      return new InstallRequiredError(
-        'Installed Remote SSH server is incompatible',
-      )
+    if (this.allowCompatible && version !== manifest.serverVersion) return new InstallRequiredError('Installed Remote SSH server is incompatible')
     return new Error('Remote SSH server protocol is incompatible')
   }
 
@@ -548,9 +452,7 @@ class RemoteConnection implements Connection {
         !path.isAbsolute(value.path) ||
         value.path.includes('\0')
       ) {
-        this.close(
-          new Error('Remote SSH server returned an invalid open request'),
-        )
+        this.close(new Error('Remote SSH server returned an invalid open request'))
         this.child.kill()
         return
       }
@@ -592,12 +494,7 @@ class RemoteConnection implements Connection {
   private async handleReady(value: ReadyMessage): Promise<void> {
     try {
       this.stage = 'forward'
-      await addForward(
-        this.location,
-        this.controlPath,
-        this.localPort,
-        value.backend.port,
-      )
+      await addForward(this.location, this.controlPath, this.localPort, value.backend.port)
       if (this.closed) {
         return
       }
@@ -658,11 +555,7 @@ class RemoteConnection implements Connection {
     return this.workspaceBackend
   }
 
-  async invokeBackend(
-    type: string,
-    method: string,
-    params: readonly unknown[],
-  ): Promise<unknown> {
+  async invokeBackend(type: string, method: string, params: readonly unknown[]): Promise<unknown> {
     await this.ready
     const backend = await this.getWorkspaceBackend()
     let rpc = this.backendRpcs.get(type)
@@ -683,26 +576,14 @@ class RemoteConnection implements Connection {
       if (this.closeError) {
         throw this.closeError
       }
-      if (
-        error instanceof RemoteSshError &&
-        /^E_REMOTE_BACKEND_(WEBSOCKET|CONNECTION|REQUEST_TIMEOUT|INVALID_RESPONSE)/.test(
-          error.code,
-        )
-      ) {
+      if (error instanceof RemoteSshError && /^E_REMOTE_BACKEND_(WEBSOCKET|CONNECTION|REQUEST_TIMEOUT|INVALID_RESPONSE)/.test(error.code)) {
         if (this.backendRpcs.get(type) === rpc) {
           this.backendRpcs.delete(type)
         }
         rpc.dispose()
         const stderr = Buffer.concat(this.stderr).toString('utf8').trim()
-        const detail = stderr
-          ? new Error(`${error.message}. SSH: ${stderr}`, { cause: error })
-          : error
-        const connectionError = ConnectionError.create(
-          this.location.target,
-          'backend',
-          detail,
-          remoteLogPath,
-        )
+        const detail = stderr ? new Error(`${error.message}. SSH: ${stderr}`, { cause: error }) : error
+        const connectionError = ConnectionError.create(this.location.target, 'backend', detail, remoteLogPath)
         this.close(connectionError, true)
         this.child.kill()
         throw connectionError
@@ -724,16 +605,10 @@ class RemoteConnection implements Connection {
     })
   }
 
-  async forwardPort(
-    workspacePath: string,
-    remotePort: number,
-  ): Promise<ForwardedPort> {
+  async forwardPort(workspacePath: string, remotePort: number): Promise<ForwardedPort> {
     validatePort(remotePort)
     if (this.closed) {
-      throw (
-        this.closeError ||
-        new Error('Remote SSH workspace connection is closed')
-      )
+      throw this.closeError || new Error('Remote SSH workspace connection is closed')
     }
     const existing = this.forwardedPorts.get(remotePort)
     if (existing) {
@@ -746,13 +621,7 @@ class RemoteConnection implements Connection {
     }
     const forwarding = (async (): Promise<ForwardedPort> => {
       const localPort = await getAvailablePort()
-      await runForwardControl(
-        this.controlPath,
-        this.location.target,
-        'forward',
-        localPort,
-        remotePort,
-      )
+      await runForwardControl(this.controlPath, this.location.target, 'forward', localPort, remotePort)
       return { localPort, remotePort }
     })()
     const owners = new Set([workspacePath])
@@ -767,10 +636,7 @@ class RemoteConnection implements Connection {
     }
   }
 
-  async stopForwardPort(
-    workspacePath: string,
-    remotePort: number,
-  ): Promise<void> {
+  async stopForwardPort(workspacePath: string, remotePort: number): Promise<void> {
     const entry = this.forwardedPorts.get(remotePort)
     if (!entry || !entry.owners.has(workspacePath)) {
       return
@@ -785,13 +651,7 @@ class RemoteConnection implements Connection {
     }
     const stopping = (async (): Promise<void> => {
       const port = await entry.forwarding
-      await runForwardControl(
-        this.controlPath,
-        this.location.target,
-        'cancel',
-        port.localPort,
-        port.remotePort,
-      )
+      await runForwardControl(this.controlPath, this.location.target, 'cancel', port.localPort, port.remotePort)
       if (this.forwardedPorts.get(remotePort) !== entry) {
         return
       }
@@ -809,19 +669,13 @@ class RemoteConnection implements Connection {
     }
   }
 
-  async getForwardedPorts(
-    workspacePath: string,
-  ): Promise<readonly ForwardedPort[]> {
+  async getForwardedPorts(workspacePath: string): Promise<readonly ForwardedPort[]> {
     const entries = this.forwardedPorts
       .values()
       .filter((entry) => entry.owners.has(workspacePath))
       .toArray()
-    const results = await Promise.allSettled(
-      entries.map((entry) => entry.forwarding),
-    )
-    return results.flatMap((result) =>
-      result.status === 'fulfilled' ? [result.value] : [],
-    )
+    const results = await Promise.allSettled(entries.map((entry) => entry.forwarding))
+    return results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
   }
 }
 
@@ -856,15 +710,8 @@ const spawnConnection = async (
   return connection
 }
 
-const createConnection = async (
-  location: RemoteLocation,
-  onClose: OnClose,
-  signal: AbortSignal,
-): Promise<Connection> => {
-  setConnectionProgress(
-    location,
-    'Establishing connection to the Remote SSH host…',
-  )
+const createConnection = async (location: RemoteLocation, onClose: OnClose, signal: AbortSignal): Promise<Connection> => {
+  setConnectionProgress(location, 'Establishing connection to the Remote SSH host…')
   try {
     const owner: { session?: ConnectionSession } = {}
     const initial = await spawnConnection(
@@ -877,10 +724,7 @@ const createConnection = async (
       state.updateMode === 'background',
     )
     if (initial.version === manifest.serverVersion) return initial
-    const router = await BackendRouter.create(
-      await initial.getWorkspaceBackend(),
-      signal,
-    )
+    const router = await BackendRouter.create(await initial.getWorkspaceBackend(), signal)
     const session = new ConnectionSession(initial, router, signal, onClose)
     owner.session = session
     const selectedSession = session
@@ -890,21 +734,12 @@ const createConnection = async (
       try {
         await installServer(location, manifest, updateSignal)
         updateSignal.throwIfAborted()
-        const updated = await spawnConnection(
-          location,
-          () => selectedSession.connectionClosed(updated),
-          updateSignal,
-        )
+        const updated = await spawnConnection(location, () => selectedSession.connectionClosed(updated), updateSignal)
         // Readiness includes SSH forwarding; also probe the real backend before
         // publishing it. A failed probe must leave the original route untouched.
-        await updated.invokeBackend('file-system-process', 'FileSystem.stat', [
-          'file:///',
-        ])
+        await updated.invokeBackend('file-system-process', 'FileSystem.stat', ['file:///'])
         await selectedSession.switchTo(updated)
-        setConnectionProgress(
-          location,
-          'Remote SSH server updated in the background.',
-        )
+        setConnectionProgress(location, 'Remote SSH server updated in the background.')
       } catch (error) {
         controller.abort()
         if (!signal.aborted)
@@ -932,17 +767,9 @@ const createConnection = async (
       if (signal.aborted) {
         throw new Error('Remote SSH workspace setup was cancelled')
       }
-      throw ConnectionError.create(
-        location.target,
-        'install',
-        error,
-        remoteLogPath,
-      )
+      throw ConnectionError.create(location.target, 'install', error, remoteLogPath)
     }
-    setConnectionProgress(
-      location,
-      'Starting the LVCE Editor server on the Remote SSH host…',
-    )
+    setConnectionProgress(location, 'Starting the LVCE Editor server on the Remote SSH host…')
     try {
       return await spawnConnection(location, onClose, signal)
     } catch (error) {
@@ -956,11 +783,7 @@ const getErrorMessage = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error)
 }
 
-const reconnectConnection = (
-  location: RemoteLocation,
-  onClose: OnClose,
-  signal: AbortSignal,
-): Promise<Connection> => {
+const reconnectConnection = (location: RemoteLocation, onClose: OnClose, signal: AbortSignal): Promise<Connection> => {
   return Reconnect.reconnect({
     connect: () => createConnection(location, onClose, signal),
     onAttempt: (attempt, maxAttempts) => {
@@ -982,11 +805,7 @@ const reconnectConnection = (
   })
 }
 
-const startConnectionSetup = (
-  location: RemoteLocation,
-  operationIds: Set<number>,
-  reconnecting: boolean,
-): ConnectionSetup => {
+const startConnectionSetup = (location: RemoteLocation, operationIds: Set<number>, reconnecting: boolean): ConnectionSetup => {
   const { identity } = location
   const controller = new AbortController()
   const setup: ConnectionSetup = {
@@ -1017,16 +836,12 @@ const startConnectionSetup = (
       startConnectionSetup(location, new Set(), true)
     } else if (reconnecting) {
       ConnectionState.set(identity, {
-        error: error
-          ? getErrorMessage(error)
-          : 'Remote SSH connection closed while reconnecting',
+        error: error ? getErrorMessage(error) : 'Remote SSH connection closed while reconnecting',
         status: 'disconnected',
       })
     }
   }
-  const connection = reconnecting
-    ? reconnectConnection(location, onClose, controller.signal)
-    : createConnection(location, onClose, controller.signal)
+  const connection = reconnecting ? reconnectConnection(location, onClose, controller.signal) : createConnection(location, onClose, controller.signal)
   const markEstablished = async (): Promise<Connection> => {
     const value = await connection
     if (connections.get(identity) === setup) {
@@ -1040,10 +855,7 @@ const startConnectionSetup = (
   void setup.promise.then(
     () => {
       setup.settled = true
-      if (
-        connections.get(identity) === setup &&
-        ConnectionState.get(identity).status !== 'connected'
-      ) {
+      if (connections.get(identity) === setup && ConnectionState.get(identity).status !== 'connected') {
         ConnectionState.set(identity, { status: 'connected' })
       }
     },
@@ -1066,17 +878,10 @@ const startConnectionSetup = (
   return setup
 }
 
-const getConnection = async (
-  location: RemoteLocation,
-  operationId?: number,
-): Promise<Connection> => {
+const getConnection = async (location: RemoteLocation, operationId?: number): Promise<Connection> => {
   let setup = connections.get(location.identity)
   if (!setup) {
-    setup = startConnectionSetup(
-      location,
-      new Set(typeof operationId === 'number' ? [operationId] : []),
-      false,
-    )
+    setup = startConnectionSetup(location, new Set(typeof operationId === 'number' ? [operationId] : []), false)
   } else if (typeof operationId === 'number') {
     // A workspace-open request can first reach the remote filesystem through
     // an unscoped stat before the Remote SSH extension joins with its progress
@@ -1087,41 +892,23 @@ const getConnection = async (
   return setup.promise
 }
 
-export const getConnectionState = (
-  location: RemoteLocation,
-): ConnectionState.ConnectionState => {
+export const getConnectionState = (location: RemoteLocation): ConnectionState.ConnectionState => {
   return ConnectionState.get(location.identity)
 }
 
-export const waitForConnectionState = (
-  location: RemoteLocation,
-  version: number,
-): Promise<ConnectionState.ConnectionState> => {
+export const waitForConnectionState = (location: RemoteLocation, version: number): Promise<ConnectionState.ConnectionState> => {
   return ConnectionState.waitForChange(location.identity, version)
 }
 
-export const cancelConnectionSetup = (
-  location: RemoteLocation,
-  operationId: number,
-): void => {
+export const cancelConnectionSetup = (location: RemoteLocation, operationId: number): void => {
   const setup = connections.get(location.identity)
-  if (
-    !setup ||
-    setup.settled ||
-    !setup.operationIds.delete(operationId) ||
-    setup.operationIds.size > 0
-  ) {
+  if (!setup || setup.settled || !setup.operationIds.delete(operationId) || setup.operationIds.size > 0) {
     return
   }
   setup.controller.abort()
 }
 
-export const invokeWorkspaceBackend: InvokeBackend = async (
-  location,
-  type,
-  method,
-  ...params
-) => {
+export const invokeWorkspaceBackend: InvokeBackend = async (location, type, method, ...params) => {
   const connection = await getConnection(location)
   return connection.invokeBackend(type, method, params)
 }
@@ -1137,17 +924,12 @@ export const invokeWorkspaceBackendForOperation = async (
   return connection.invokeBackend(type, method, params)
 }
 
-export const connectWorkspaceBackend = async (
-  location: RemoteLocation,
-  operationId?: number,
-): Promise<WorkspaceBackend> => {
+export const connectWorkspaceBackend = async (location: RemoteLocation, operationId?: number): Promise<WorkspaceBackend> => {
   const connection = await getConnection(location, operationId)
   return connection.getWorkspaceBackend()
 }
 
-export const disposeWorkspace = async (
-  location: RemoteLocation,
-): Promise<void> => {
+export const disposeWorkspace = async (location: RemoteLocation): Promise<void> => {
   ConnectionState.dispose(location.identity)
   const setup = connections.get(location.identity)
   if (!setup) {
@@ -1164,19 +946,13 @@ export const disposeWorkspace = async (
   }
 }
 
-export const forwardPort = async (
-  location: RemoteLocation,
-  remotePort: number,
-): Promise<ForwardedPort> => {
+export const forwardPort = async (location: RemoteLocation, remotePort: number): Promise<ForwardedPort> => {
   validatePort(remotePort)
   const connection = await getConnection(location)
   return connection.forwardPort(location.path, remotePort)
 }
 
-export const stopForwardPort = async (
-  location: RemoteLocation,
-  remotePort: number,
-): Promise<void> => {
+export const stopForwardPort = async (location: RemoteLocation, remotePort: number): Promise<void> => {
   validatePort(remotePort)
   const connection = connections.get(location.identity)
   if (!connection) {
@@ -1186,9 +962,7 @@ export const stopForwardPort = async (
   await activeConnection.stopForwardPort(location.path, remotePort)
 }
 
-export const getForwardedPorts = async (
-  location: RemoteLocation,
-): Promise<readonly ForwardedPort[]> => {
+export const getForwardedPorts = async (location: RemoteLocation): Promise<readonly ForwardedPort[]> => {
   const connection = connections.get(location.identity)
   if (!connection) {
     return []
@@ -1197,9 +971,7 @@ export const getForwardedPorts = async (
   return activeConnection.getForwardedPorts(location.path)
 }
 
-export const waitForOpenRequest = async (
-  location: RemoteLocation,
-): Promise<OpenRequest> => {
+export const waitForOpenRequest = async (location: RemoteLocation): Promise<OpenRequest> => {
   const connection = await getConnection(location)
   return connection.waitForOpenRequest()
 }

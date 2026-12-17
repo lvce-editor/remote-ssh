@@ -1,15 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { brotliDecompressSync } from 'node:zlib'
-import {
-  cp,
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { bundleJs } from './bundleJs.ts'
@@ -19,8 +11,7 @@ const execFileAsync = promisify(execFile)
 
 export const nodeVersion = 'v24.15.0'
 export const nodeArchiveName = `node-${nodeVersion}-linux-x64.tar.gz`
-export const nodeArchiveSha256 =
-  '44836872d9aec49f1e6b52a9a922872db9a2b02d235a616a5681b6a85fec8d89'
+export const nodeArchiveSha256 = '44836872d9aec49f1e6b52a9a922872db9a2b02d235a616a5681b6a85fec8d89'
 export const nodeArchiveUrl = `https://nodejs.org/dist/${nodeVersion}/${nodeArchiveName}`
 export const nodeArm64Archive = {
   name: `node-${nodeVersion}-linux-arm64.tar.gz`,
@@ -29,41 +20,29 @@ export const nodeArm64Archive = {
 }
 export const gitExtensionVersion = 'v5.43.2'
 export const gitExtensionArchiveName = `git-${gitExtensionVersion}.tar.br`
-export const gitExtensionArchiveSha256 =
-  'f59ecc3564b0cdc2b58a9002190304235129e3ed04acc0bf58c4df890ba68020'
+export const gitExtensionArchiveSha256 = 'f59ecc3564b0cdc2b58a9002190304235129e3ed04acc0bf58c4df890ba68020'
 export const gitExtensionArchiveUrl = `https://github.com/lvce-editor/git/releases/download/${gitExtensionVersion}/${gitExtensionArchiveName}`
 
-const rootPackage = JSON.parse(
-  await readFile(path.join(root, 'package.json'), 'utf8'),
-) as { devDependencies: Record<string, string> }
-export const lvceServerVersion =
-  process.env.LVCE_REMOTE_SSH_LVCE_SERVER_VERSION ||
-  rootPackage.devDependencies['@lvce-editor/server']
+const rootPackage = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }
+export const lvceServerVersion = process.env.LVCE_REMOTE_SSH_LVCE_SERVER_VERSION || rootPackage.devDependencies['@lvce-editor/server']
 
 const getSha256 = async (filePath: string): Promise<string> => {
   const content = await readFile(filePath)
   return createHash('sha256').update(content).digest('hex')
 }
 
-const downloadVerified = async (
-  url: string,
-  expectedSha256: string,
-): Promise<Buffer> => {
+const downloadVerified = async (url: string, expectedSha256: string): Promise<Buffer> => {
   let lastError: unknown
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const response = await fetch(url)
       if (!response.ok) {
-        throw new Error(
-          `Failed to download ${url}: ${response.status} ${response.statusText}`,
-        )
+        throw new Error(`Failed to download ${url}: ${response.status} ${response.statusText}`)
       }
       const content = Buffer.from(await response.arrayBuffer())
       const actualSha256 = createHash('sha256').update(content).digest('hex')
       if (actualSha256 !== expectedSha256) {
-        throw new Error(
-          `Invalid SHA-256 for ${url}: expected ${expectedSha256}, received ${actualSha256}`,
-        )
+        throw new Error(`Invalid SHA-256 for ${url}: expected ${expectedSha256}, received ${actualSha256}`)
       }
       return content
     } catch (error) {
@@ -76,16 +55,8 @@ const downloadVerified = async (
   throw lastError
 }
 
-const getStaticExtensionsPath = async (
-  lvceServerDirectory: string,
-): Promise<string> => {
-  const staticRoot = path.join(
-    lvceServerDirectory,
-    'node_modules',
-    '@lvce-editor',
-    'static-server',
-    'static',
-  )
+const getStaticExtensionsPath = async (lvceServerDirectory: string): Promise<string> => {
+  const staticRoot = path.join(lvceServerDirectory, 'node_modules', '@lvce-editor', 'static-server', 'static')
   const entries = await readdir(staticRoot, { withFileTypes: true })
   for (const entry of entries) {
     if (entry.isDirectory()) {
@@ -99,27 +70,19 @@ const getStaticExtensionsPath = async (
   throw new Error(`LVCE static server has no extension bundle in ${staticRoot}`)
 }
 
-const installBuiltinExtensions = async (
-  serverBuildDirectory: string,
-  lvceServerDirectory: string,
-): Promise<void> => {
+const installBuiltinExtensions = async (serverBuildDirectory: string, lvceServerDirectory: string): Promise<void> => {
   const extensionsPath = path.join(lvceServerDirectory, 'extensions')
-  const staticExtensionsPath =
-    await getStaticExtensionsPath(lvceServerDirectory)
+  const staticExtensionsPath = await getStaticExtensionsPath(lvceServerDirectory)
   await cp(staticExtensionsPath, extensionsPath, {
     recursive: true,
   })
   const gitPath = path.join(extensionsPath, 'builtin.git')
-  const testGitExtensionPath =
-    process.env.LVCE_REMOTE_SSH_TEST_GIT_EXTENSION_PATH
+  const testGitExtensionPath = process.env.LVCE_REMOTE_SSH_TEST_GIT_EXTENSION_PATH
   if (testGitExtensionPath) {
     await rm(gitPath, { recursive: true, force: true })
     await cp(testGitExtensionPath, gitPath, { recursive: true })
   } else {
-    const archive = await downloadVerified(
-      gitExtensionArchiveUrl,
-      gitExtensionArchiveSha256,
-    )
+    const archive = await downloadVerified(gitExtensionArchiveUrl, gitExtensionArchiveSha256)
     const tarPath = path.join(serverBuildDirectory, 'git-extension.tar')
     await mkdir(gitPath, { recursive: true })
     await writeFile(tarPath, brotliDecompressSync(archive))
@@ -135,10 +98,7 @@ const installBuiltinExtensions = async (
     'https://github.com/lvce-editor/devcontainer/releases/download/v0.19.0/devcontainer-v0.19.0.tar.br',
     'd84c0e97b6ed0c50884cb5658ba37ee6791102c5dcb9c193da3c13004469da60',
   )
-  const containerTar = path.join(
-    serverBuildDirectory,
-    'devcontainer-extension.tar',
-  )
+  const containerTar = path.join(serverBuildDirectory, 'devcontainer-extension.tar')
   await mkdir(containerPath, { recursive: true })
   await writeFile(containerTar, brotliDecompressSync(containerArchive))
   await execFileAsync('tar', ['-xf', containerTar, '-C', containerPath])
@@ -161,38 +121,17 @@ export const buildServer = async () => {
     path.join(lvceServerDirectory, 'package.json'),
     `${JSON.stringify({ private: true, dependencies: { '@lvce-editor/server': lvceServerVersion } }, undefined, 2)}\n`,
   )
-  await execFileAsync(
-    'npm',
-    [
-      'install',
-      '--omit=dev',
-      '--no-audit',
-      '--no-fund',
-      '--package-lock=false',
-    ],
-    {
-      cwd: lvceServerDirectory,
-      shell: process.platform === 'win32',
-    },
-  )
+  await execFileAsync('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--package-lock=false'], {
+    cwd: lvceServerDirectory,
+    shell: process.platform === 'win32',
+  })
   const installedServerPackage = JSON.parse(
-    await readFile(
-      path.join(
-        lvceServerDirectory,
-        'node_modules',
-        '@lvce-editor',
-        'server',
-        'package.json',
-      ),
-      'utf8',
-    ),
+    await readFile(path.join(lvceServerDirectory, 'node_modules', '@lvce-editor', 'server', 'package.json'), 'utf8'),
   ) as { version: string }
   const installedLvceServerVersion = installedServerPackage.version
   await bundleJs({
     define: {
-      __LVCE_REMOTE_SSH_EDITOR_VERSION__: JSON.stringify(
-        installedLvceServerVersion,
-      ),
+      __LVCE_REMOTE_SSH_EDITOR_VERSION__: JSON.stringify(installedLvceServerVersion),
       __LVCE_REMOTE_SSH_SERVER_VERSION__: JSON.stringify(version),
     },
     input: path.join(root, 'packages', 'server', 'src', 'remoteSshServer.ts'),
@@ -201,13 +140,7 @@ export const buildServer = async () => {
   })
   await installBuiltinExtensions(serverBuildDirectory, lvceServerDirectory)
   await rm(serverArchivePath, { force: true })
-  await execFileAsync('tar', [
-    '-czf',
-    serverArchivePath,
-    '-C',
-    serverBuildDirectory,
-    '.',
-  ])
+  await execFileAsync('tar', ['-czf', serverArchivePath, '-C', serverBuildDirectory, '.'])
   const serverArchiveSha256 = await getSha256(serverArchivePath)
   const serverArchiveUrl = `https://github.com/lvce-editor/remote-ssh/releases/download/${version}/${serverArchiveName}`
   const serverArchive = {
@@ -261,26 +194,17 @@ export const buildServer = async () => {
   )
   return {
     define: {
-      __LVCE_REMOTE_SSH_ARM64_SERVER_ARCHIVE__: arm64ServerArchive
-        ? JSON.stringify(JSON.stringify(arm64ServerArchive))
-        : 'undefined',
-      __LVCE_REMOTE_SSH_NODE_ARM64_ARCHIVE__: JSON.stringify(
-        JSON.stringify(nodeArm64Archive),
-      ),
+      __LVCE_REMOTE_SSH_ARM64_SERVER_ARCHIVE__: arm64ServerArchive ? JSON.stringify(JSON.stringify(arm64ServerArchive)) : 'undefined',
+      __LVCE_REMOTE_SSH_NODE_ARM64_ARCHIVE__: JSON.stringify(JSON.stringify(nodeArm64Archive)),
       __LVCE_REMOTE_SSH_NODE_ARCHIVE_NAME__: JSON.stringify(nodeArchiveName),
-      __LVCE_REMOTE_SSH_NODE_ARCHIVE_SHA256__:
-        JSON.stringify(nodeArchiveSha256),
+      __LVCE_REMOTE_SSH_NODE_ARCHIVE_SHA256__: JSON.stringify(nodeArchiveSha256),
       __LVCE_REMOTE_SSH_NODE_ARCHIVE_URL__: JSON.stringify(nodeArchiveUrl),
       __LVCE_REMOTE_SSH_NODE_VERSION__: JSON.stringify(nodeVersion),
-      __LVCE_REMOTE_SSH_SERVER_ARCHIVE_NAME__:
-        JSON.stringify(serverArchiveName),
-      __LVCE_REMOTE_SSH_SERVER_ARCHIVE_SHA256__:
-        JSON.stringify(serverArchiveSha256),
+      __LVCE_REMOTE_SSH_SERVER_ARCHIVE_NAME__: JSON.stringify(serverArchiveName),
+      __LVCE_REMOTE_SSH_SERVER_ARCHIVE_SHA256__: JSON.stringify(serverArchiveSha256),
       __LVCE_REMOTE_SSH_SERVER_ARCHIVE_URL__: JSON.stringify(serverArchiveUrl),
       __LVCE_REMOTE_SSH_SERVER_VERSION__: JSON.stringify(version),
-      __LVCE_REMOTE_SSH_EDITOR_VERSION__: JSON.stringify(
-        installedLvceServerVersion,
-      ),
+      __LVCE_REMOTE_SSH_EDITOR_VERSION__: JSON.stringify(installedLvceServerVersion),
     },
     manifestName,
     manifestPath,

@@ -1,8 +1,5 @@
 import { expect, jest, test } from '@jest/globals'
-import {
-  measure,
-  summarize,
-} from '../src/parts/RemoteServerBenchmark/RemoteServerBenchmark.ts'
+import { measure, summarize } from '../src/parts/RemoteServerBenchmark/RemoteServerBenchmark.ts'
 
 test('reports latency percentiles and successive jitter without credentials', () => {
   expect(summarize([10, 30, 20])).toEqual({
@@ -29,13 +26,11 @@ test('separates first response from warm samples and closes its connection', asy
   let clock = 0
   let signal: AbortSignal
   const close = jest.fn()
-  const invoke = jest.fn(
-    async (_method: string, ..._params: readonly unknown[]) => {
-      clock += 10
-      if (clock > 30) throw new Error('secret-bearing URL')
-      return 3
-    },
-  )
+  const invoke = jest.fn(async (_method: string, ..._params: readonly unknown[]) => {
+    clock += 10
+    if (clock > 30) throw new Error('secret-bearing URL')
+    return 3
+  })
   const result = await measure('remote-server://remote.example/home/test', {
     connect: async (value) => {
       signal = value
@@ -62,13 +57,7 @@ test('cancels a stalled request at the deadline and does not report a fabricated
       connect: async (signal) => ({
         close,
         invoke: (): Promise<unknown> =>
-          new Promise((_, reject) =>
-            signal.addEventListener(
-              'abort',
-              () => reject(new Error('cancelled')),
-              { once: true },
-            ),
-          ),
+          new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true })),
       }),
       now: () => performance.now(),
       pause: async () => {},
@@ -82,7 +71,5 @@ test('cancels a stalled request at the deadline and does not report a fabricated
 })
 
 test('rejects local workspaces without opening a connection', async () => {
-  await expect(measure('file:///home/test')).rejects.toThrow(
-    'Remote Server workspace',
-  )
+  await expect(measure('file:///home/test')).rejects.toThrow('Remote Server workspace')
 })

@@ -84,42 +84,27 @@ export const connect = async (
     if (!workspaceUri.startsWith('remote-ssh://')) {
       throw new Error('Remote SSH transport requires an SSH workspace')
     }
-    if (
-      !['terminal-process', 'extension-node-process', 'file-watcher'].includes(
-        type,
-      )
-    ) {
+    if (!['terminal-process', 'extension-node-process', 'file-watcher'].includes(type)) {
       throw new Error(`Unsupported remote SSH process: ${type}`)
     }
-    if (
-      type === 'extension-node-process' &&
-      (!params.extensionId || !params.rpcId)
-    ) {
-      throw new Error(
-        'Remote extension process requires an extension and RPC id',
-      )
+    if (type === 'extension-node-process' && (!params.extensionId || !params.rpcId)) {
+      throw new Error('Remote extension process requires an extension and RPC id')
     }
-    const backend = (await Rpc.invoke(
-      'SshFileSystem.connect',
-      workspaceUri,
-    )) as WorkspaceConnection.WorkspaceBackend
+    const backend = (await Rpc.invoke('SshFileSystem.connect', workspaceUri)) as WorkspaceConnection.WorkspaceBackend
     if (currentGeneration !== state.generation) {
       throw new Error('Remote SSH transport was disposed while connecting')
     }
     // Validate the authenticated tunnel before using it in the extension's CSP.
     WorkspaceConnection.set(backend)
     const process = type === 'file-watcher' ? 'shared-process' : type
-    const url = new URL(
-      WorkspaceConnection.getWebSocketUrlForBackend(backend, process),
-    )
+    const url = new URL(WorkspaceConnection.getWebSocketUrlForBackend(backend, process))
     if (type === 'extension-node-process') {
       url.searchParams.set('extensionId', params.extensionId)
       url.searchParams.set('rpcId', params.rpcId)
     }
     let mapMessage: ((message: unknown) => unknown) | undefined
     if (type === 'terminal-process') {
-      mapMessage = (message): unknown =>
-        getTerminalMessage(message, workspaceUri)
+      mapMessage = (message): unknown => getTerminalMessage(message, workspaceUri)
     } else if (type === 'file-watcher') {
       mapMessage = validateWatcherMessage
     }
@@ -150,27 +135,14 @@ export const disposeWorkspace = (workspaceUri: string): void => {
 }
 
 export const validateWatcherMessage = (message: unknown): unknown => {
-  if (
-    !message ||
-    typeof message !== 'object' ||
-    !('method' in message) ||
-    message.method !== 'FileWatcher.watch'
-  ) {
+  if (!message || typeof message !== 'object' || !('method' in message) || message.method !== 'FileWatcher.watch') {
     throw new Error('Unsupported request on the SSH file watcher connection')
   }
   return message
 }
 
-export const getTerminalMessage = (
-  message: unknown,
-  workspaceUri: string,
-): unknown => {
-  if (
-    !message ||
-    typeof message !== 'object' ||
-    !('method' in message) ||
-    message.method !== 'Terminal.create'
-  ) {
+export const getTerminalMessage = (message: unknown, workspaceUri: string): unknown => {
+  if (!message || typeof message !== 'object' || !('method' in message) || message.method !== 'Terminal.create') {
     return message
   }
   if (!('params' in message) || !Array.isArray(message.params)) {
@@ -179,14 +151,8 @@ export const getTerminalMessage = (
   const [id, cwd, ...rest] = message.params
   const workspace = new URL(workspaceUri)
   const location = new URL(typeof cwd === 'string' && cwd ? cwd : workspaceUri)
-  if (
-    location.protocol !== workspace.protocol ||
-    location.host !== workspace.host ||
-    location.username !== workspace.username
-  ) {
-    throw new Error(
-      'Remote terminal directory belongs to a different workspace host',
-    )
+  if (location.protocol !== workspace.protocol || location.host !== workspace.host || location.username !== workspace.username) {
+    throw new Error('Remote terminal directory belongs to a different workspace host')
   }
   return {
     ...message,

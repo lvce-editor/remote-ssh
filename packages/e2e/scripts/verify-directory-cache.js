@@ -6,33 +6,23 @@ import { expect } from '@playwright/test'
 export const verifyDirectoryCache = async (page, fixture, diagnostics) => {
   const directory = join(fixture.workspace, 'cache-directory')
   const backendUri = pathToFileURL(directory).href
-  const remoteUri = new URL(
-    `remote-server://${new URL(fixture.gateway.pairingUrl).host}`,
-  )
+  const remoteUri = new URL(`remote-server://${new URL(fixture.gateway.pairingUrl).host}`)
   remoteUri.pathname = directory
   const execute = (method, ...args) =>
     page.evaluate(
       async ({ method, args }) => {
-        const { executeCommand } = await import(
-          document.querySelector('script[type="module"][src]').src
-        )
+        const { executeCommand } = await import(document.querySelector('script[type="module"][src]').src)
         return executeCommand(method, ...args)
       },
       { method, args },
     )
   const count = (method) =>
-    diagnostics.filter(
-      (event) =>
-        event.process === '/websocket/file-system-process' &&
-        event.method === method &&
-        event.params?.[0] === backendUri,
-    ).length
+    diagnostics.filter((event) => event.process === '/websocket/file-system-process' && event.method === method && event.params?.[0] === backendUri)
+      .length
 
   // Recent directory timestamps deliberately disable caching. Wait on the real
   // optional capability rather than using a timing delay or bypassing its guard.
-  await expect
-    .poll(() => execute('FileSystem.getDirectoryVersion', remoteUri.href))
-    .toBeTruthy()
+  await expect.poll(() => execute('FileSystem.getDirectoryVersion', remoteUri.href)).toBeTruthy()
   const folder = page.locator('.TreeItem[aria-label="cache-directory"]')
   const first = page.locator('.TreeItem[aria-label="cached-first.txt"]')
   await folder.click()
@@ -66,22 +56,15 @@ export const verifyDirectoryCache = async (page, fixture, diagnostics) => {
   await writeFile(join(directory, 'cached-created.txt'), 'external create')
   const created = page.locator('.TreeItem[aria-label="cached-created.txt"]')
   await expect(created).toBeVisible({ timeout: 30_000 })
-  await rename(
-    join(directory, 'cached-created.txt'),
-    join(directory, 'cached-renamed.txt'),
-  )
+  await rename(join(directory, 'cached-created.txt'), join(directory, 'cached-renamed.txt'))
   await expect(created).toBeHidden({ timeout: 30_000 })
   const renamed = page.locator('.TreeItem[aria-label="cached-renamed.txt"]')
   await expect(renamed).toBeVisible()
   await rm(join(directory, 'cached-renamed.txt'))
   await expect(renamed).toBeHidden({ timeout: 30_000 })
   const beforeRefresh = count('FileSystem.readDirWithFileTypes')
-  await page
-    .getByRole('button', { exact: true, name: 'Refresh Explorer' })
-    .click()
-  await expect
-    .poll(() => count('FileSystem.readDirWithFileTypes'))
-    .toBeGreaterThan(beforeRefresh)
+  await page.getByRole('button', { exact: true, name: 'Refresh Explorer' }).click()
+  await expect.poll(() => count('FileSystem.readDirWithFileTypes')).toBeGreaterThan(beforeRefresh)
   console.log(
     'PASS remote directory cache:',
     JSON.stringify({

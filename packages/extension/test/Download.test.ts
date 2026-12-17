@@ -1,16 +1,6 @@
-import type {
-  StatusBarItem,
-  StatusBarItemProvider,
-  StatusBarItemProviderHandle,
-} from '@lvce-editor/api'
+import type { StatusBarItem, StatusBarItemProvider, StatusBarItemProviderHandle } from '@lvce-editor/api'
 import { expect, jest, test } from '@jest/globals'
-import {
-  commandId,
-  download,
-  getDownloadName,
-  provideMenuEntries,
-  type DownloadDependencies,
-} from '../src/parts/Download/Download.ts'
+import { commandId, download, getDownloadName, provideMenuEntries, type DownloadDependencies } from '../src/parts/Download/Download.ts'
 
 interface FakeStatusBar {
   readonly events: string[]
@@ -23,8 +13,7 @@ const createFakeStatusBar = (): FakeStatusBar => {
   const events: string[] = []
   return {
     events,
-    getVisibleItems: () =>
-      Array.from(providers.values(), (provider) => provider.getStatusBarItem()),
+    getVisibleItems: () => Array.from(providers.values(), (provider) => provider.getStatusBarItem()),
     registerStatusBarItemProvider: (provider): StatusBarItemProviderHandle => {
       providers.set(provider.id, provider)
       events.push(`register ${provider.id}`)
@@ -41,10 +30,7 @@ const createFakeStatusBar = (): FakeStatusBar => {
   }
 }
 
-const createDependencies = (
-  statusBar: FakeStatusBar,
-  overrides: Partial<DownloadDependencies> = {},
-): DownloadDependencies => ({
+const createDependencies = (statusBar: FakeStatusBar, overrides: Partial<DownloadDependencies> = {}): DownloadDependencies => ({
   download: async () => '/home/user/Downloads/file.txt',
   log: async (): Promise<void> => {},
   notify: async (): Promise<void> => {},
@@ -59,15 +45,11 @@ test('offers a download entry only for remote SSH resources', () => {
       uri: 'remote-ssh://example.com/home/user/file.txt',
     }),
   ).toEqual([{ command: commandId, id: 'download', label: 'Download' }])
-  expect(
-    provideMenuEntries({ isDirectory: true, uri: 'file:///home/user' }),
-  ).toEqual([])
+  expect(provideMenuEntries({ isDirectory: true, uri: 'file:///home/user' })).toEqual([])
 })
 
 test('uses the decoded resource name and falls back to the host for the root', () => {
-  expect(getDownloadName('remote-ssh://example.com/home/my%20videos/')).toBe(
-    'my videos',
-  )
+  expect(getDownloadName('remote-ssh://example.com/home/my%20videos/')).toBe('my videos')
   expect(getDownloadName('remote-ssh://user@example.com/')).toBe('example.com')
 })
 
@@ -98,14 +80,8 @@ test('shows a spinning status bar item while downloading and removes it afterwar
   await downloadPromise
 
   expect(statusBar.getVisibleItems()).toEqual([])
-  expect(statusBar.events.map((event) => event.split(' ', 1)[0])).toEqual([
-    'register',
-    'refresh',
-    'dispose',
-  ])
-  expect(log).toHaveBeenCalledWith(
-    'Downloaded remote-ssh://example.com/home/user/videos to /home/user/Downloads/videos',
-  )
+  expect(statusBar.events.map((event) => event.split(' ', 1)[0])).toEqual(['register', 'refresh', 'dispose'])
+  expect(log).toHaveBeenCalledWith('Downloaded remote-ssh://example.com/home/user/videos to /home/user/Downloads/videos')
 })
 
 test('keeps concurrent downloads in separate status bar items', async () => {
@@ -121,16 +97,11 @@ test('keeps concurrent downloads in separate status bar items', async () => {
   const second = download('remote-ssh://example.com/b', dependencies)
   await Promise.resolve()
 
-  expect(statusBar.getVisibleItems().map((item) => item?.text)).toEqual([
-    'Downloading: a.txt',
-    'Downloading: b',
-  ])
+  expect(statusBar.getVisibleItems().map((item) => item?.text)).toEqual(['Downloading: a.txt', 'Downloading: b'])
 
   pending.get('remote-ssh://example.com/a.txt')?.()
   await first
-  expect(statusBar.getVisibleItems().map((item) => item?.text)).toEqual([
-    'Downloading: b',
-  ])
+  expect(statusBar.getVisibleItems().map((item) => item?.text)).toEqual(['Downloading: b'])
 
   pending.get('remote-ssh://example.com/b')?.()
   await second
@@ -154,11 +125,6 @@ test('removes the status bar item and reports a failed download', async () => {
   )
 
   expect(statusBar.getVisibleItems()).toEqual([])
-  expect(notify).toHaveBeenCalledWith(
-    'error',
-    'Failed to download file.txt: permission denied',
-  )
-  expect(log).toHaveBeenCalledWith(
-    'ERROR: Failed to download remote-ssh://example.com/home/user/file.txt: permission denied',
-  )
+  expect(notify).toHaveBeenCalledWith('error', 'Failed to download file.txt: permission denied')
+  expect(log).toHaveBeenCalledWith('ERROR: Failed to download remote-ssh://example.com/home/user/file.txt: permission denied')
 })
