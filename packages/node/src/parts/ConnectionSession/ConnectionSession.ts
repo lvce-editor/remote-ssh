@@ -50,6 +50,7 @@ export class ConnectionSession implements Connection {
     void (async (): Promise<void> => {
       while (!this.signal.aborted && !this.closed.has(connection)) {
         const request = await connection.waitForOpenRequest()
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the signal can be aborted while waitForOpenRequest is awaited
         if (this.signal.aborted) return
         const waiter = this.waiters.shift()
         if (waiter) waiter.resolve(request)

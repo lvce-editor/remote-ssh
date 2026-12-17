@@ -429,9 +429,9 @@ class RemoteConnection implements Connection {
       this.close(new InstallRequiredError(installRequiredMarker))
       return
     }
-    let value: ServerMessage
+    let value: ServerMessage | null
     try {
-      value = JSON.parse(line) as ServerMessage
+      value = JSON.parse(line) as ServerMessage | null
     } catch {
       if (this.isReady) {
         this.close(new Error('Remote SSH server returned invalid JSON'))
@@ -447,6 +447,7 @@ class RemoteConnection implements Connection {
     if (value.type === 'open') {
       if (
         !this.isReady ||
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- validates untrusted JSON from the remote server
         (value.kind !== 'file' && value.kind !== 'folder') ||
         typeof value.path !== 'string' ||
         !path.isAbsolute(value.path) ||
@@ -460,6 +461,7 @@ class RemoteConnection implements Connection {
       return
     }
     if (
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- validates untrusted JSON from the remote server
       value.type !== 'ready' ||
       value.protocolVersion !== manifest.protocolVersion ||
       !this.isCompatibleVersion(value.version) ||
@@ -470,6 +472,7 @@ class RemoteConnection implements Connection {
       !value.capabilities.includes('fileSystemProcess') ||
       !value.capabilities.includes('remoteCli') ||
       !value.capabilities.includes('workspaceBackend') ||
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- validates untrusted JSON from the remote server
       !value.backend ||
       !Number.isSafeInteger(value.backend.port) ||
       typeof value.backend.token !== 'string'
@@ -764,6 +767,7 @@ const createConnection = async (location: RemoteLocation, onClose: OnClose, sign
       await installServer(location, manifest, signal)
     } catch (error) {
       connectionProgress.delete(location.identity)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the signal can be aborted while installServer is awaited
       if (signal.aborted) {
         throw new Error('Remote SSH workspace setup was cancelled')
       }

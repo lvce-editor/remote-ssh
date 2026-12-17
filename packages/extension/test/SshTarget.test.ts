@@ -15,16 +15,16 @@ test.each([
 })
 
 test.each([
-  '',
-  'ssh',
-  'ssh -i key example.com',
-  'ssh one.example.com two.example.com',
-  'ssh -p 0 example.com',
-  'ssh -p 70000 example.com',
-  'ssh -l user other@example.com',
-  'ssh://user:password@example.com',
-  'ssh://-oProxyCommand%3Decho@example.com',
-  'ssh://example.com/?token=secret',
-])('rejects invalid target %p', (input) => {
-  expect(() => toRemoteSshUri(input)).toThrow()
+  ['', 'SSH host is required'],
+  ['ssh', 'SSH host is required'],
+  ['ssh -i key example.com', 'Unsupported SSH option or argument: -i'],
+  ['ssh one.example.com two.example.com', 'Unsupported SSH option or argument: one.example.com'],
+  ['ssh -p 0 example.com', 'Invalid SSH port: 0'],
+  ['ssh -p 70000 example.com', 'Invalid SSH port: 70000'],
+  ['ssh -l user other@example.com', 'SSH user was specified more than once'],
+  ['ssh://user:password@example.com', 'Passwords are not allowed in Remote SSH URIs'],
+  ['ssh://-oProxyCommand%3Decho@example.com', 'SSH target must not start with a hyphen'],
+  ['ssh://example.com/?token=secret', 'SSH host must not contain a query or fragment'],
+])('rejects invalid target %p', (input, message) => {
+  expect(() => toRemoteSshUri(input)).toThrow(message)
 })

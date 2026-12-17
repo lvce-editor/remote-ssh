@@ -1,6 +1,8 @@
 import { beforeEach, expect, jest, test } from '@jest/globals'
 import * as RemoteServerFileSystem from '../src/parts/RemoteServerFileSystem/RemoteServerFileSystem.ts'
 
+const latinSmallLetterEWithAcute = '\u{E9}'
+
 const invoke = jest.fn<(method: string, ...params: readonly unknown[]) => Promise<unknown>>()
 
 const fileSystem = RemoteServerFileSystem.createRemoteServerFileSystem(invoke)
@@ -51,7 +53,7 @@ test('rejects root mutations and cross-server renames', async () => {
 })
 
 test('sends Unicode, newlines and NUL as JSON text without base64 expansion', async () => {
-  const content = 'h\u{E9}llo 🌍\n\0'
+  const content = `h${latinSmallLetterEWithAcute}llo 🌍\n\0`
   invoke.mockResolvedValueOnce(content)
   const uri = 'remote-server://remote.example.com/home/test/unicode.txt'
   await expect(fileSystem.readFile(uri)).resolves.toBe(content)

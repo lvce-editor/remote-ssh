@@ -178,6 +178,7 @@ const stopProcess = async (child: ChildProcess | undefined): Promise<void> => {
     child.kill('SIGTERM')
   }
   await Promise.race([new Promise<void>((resolve) => child.once('exit', () => resolve())), sleep(5000)])
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- exitCode and signalCode change when the process exits during the await
   if (child.exitCode === null && child.signalCode === null) {
     try {
       if (child.pid === undefined) {

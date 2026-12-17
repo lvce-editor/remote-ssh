@@ -239,8 +239,9 @@ export const connectAccount = async (
       })),
       placeholder: 'Select a remote machine from your LVCE account',
     })) as string | undefined
-    selected = machines.find((machine) => machine.hostname === choice)!
-    if (!selected) return
+    const chosen = machines.find((machine) => machine.hostname === choice)
+    if (!chosen) return
+    selected = chosen
   }
   if (!selected.browserAccess) throw new Error('Update and restart this remote server to enable account connections.')
   await connectWithPairingUrl('', setUri, () => authorizeAccount(selected.hostname, execute), true, getRemoteCliUrl)

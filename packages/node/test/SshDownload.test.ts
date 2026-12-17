@@ -20,7 +20,7 @@ type RemoteEntry =
 const createRemote = (entries: Record<string, RemoteEntry>): { readonly calls: string[]; readonly invokeBackend: InvokeBackend } => {
   const calls: string[] = []
   const resolve = (remotePath: string): RemoteEntry | undefined => {
-    const entry = entries[remotePath]
+    const entry = Object.hasOwn(entries, remotePath) ? entries[remotePath] : undefined
     return entry?.type === Symlink ? resolve(entry.target) : entry
   }
   const invokeBackend: InvokeBackend = async (location, type, method, ...params) => {

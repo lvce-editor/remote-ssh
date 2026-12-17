@@ -116,7 +116,7 @@ export const create = (
 
   const handleMessage = async (data: unknown): Promise<void> => {
     try {
-      const response = JSON.parse(await getMessageText(data)) as RpcResponse
+      const response = JSON.parse(await getMessageText(data)) as RpcResponse | null
       if (!response || typeof response !== 'object' || typeof response.id !== 'number') {
         throw new TypeError('Remote workspace backend returned an invalid JSON-RPC response')
       }

@@ -200,15 +200,17 @@ for (const hostname of ['first.test', 'remote.test']) {
   })
 }
 
+const unavailableMachineMessage = 'This remote machine is disabled or does not belong to your active LVCE account.'
+
 test.each([
-  { browserAccess: true, disabled: false, hostname: 'other.test' },
-  { browserAccess: true, disabled: true, hostname: 'remote.test' },
-  { browserAccess: false, disabled: false, hostname: 'remote.test' },
-])('launch never falls back to a different machine when the target is unavailable: %j', async (machine) => {
+  [{ browserAccess: true, disabled: false, hostname: 'other.test' }, unavailableMachineMessage],
+  [{ browserAccess: true, disabled: true, hostname: 'remote.test' }, unavailableMachineMessage],
+  [{ browserAccess: false, disabled: false, hostname: 'remote.test' }, 'Update and restart this remote server to enable account connections.'],
+])('launch never falls back to a different machine when the target is unavailable: %j', async (machine, message) => {
   executeCommand.mockResolvedValue({
     machines: [machine, { browserAccess: true, disabled: false, hostname: 'fallback.test' }],
   })
-  await expect(Connect.connectAccount(executeCommand, showQuickPick, setUri, getRemoteCliUrl, 'remote.test')).rejects.toThrow()
+  await expect(Connect.connectAccount(executeCommand, showQuickPick, setUri, getRemoteCliUrl, 'remote.test')).rejects.toThrow(message)
   expect(showQuickPick).not.toHaveBeenCalled()
   expect(setUri).not.toHaveBeenCalled()
   expect(executeCommand).toHaveBeenCalledTimes(1)

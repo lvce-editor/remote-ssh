@@ -12,14 +12,14 @@ test('desktop and web share the configured backend connections page', async () =
   expect(execute.mock.calls).toEqual([['Authentication.getBackendUrl'], ['Open.openUrl', 'https://custom-backend.test/cloudflare', false]])
 })
 
-test.each([new URL('https://public.test').href.replace('https:', 'http:'), 'https://user:secret@backend.test'])(
-  'rejects unsafe connections pages: %s',
-  async (backend) => {
-    execute.mockResolvedValue(backend)
-    await expect(openConnections(execute)).rejects.toThrow()
-    expect(execute).toHaveBeenCalledTimes(1)
-  },
-)
+test.each([
+  [new URL('https://public.test').href.replace('https:', 'http:'), 'Cloudflare connections require an HTTPS authentication backend'],
+  ['https://user:secret@backend.test', 'Authentication backend URL must not contain credentials'],
+])('rejects unsafe connections pages: %s', async (backend, message) => {
+  execute.mockResolvedValue(backend)
+  await expect(openConnections(execute)).rejects.toThrow(message)
+  expect(execute).toHaveBeenCalledTimes(1)
+})
 
 test('allows a configured loopback development backend', async () => {
   execute.mockResolvedValue('http://localhost:3000')
