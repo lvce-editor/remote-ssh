@@ -6,10 +6,12 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   create-release:
+    permissions:
+      contents: write
     name: create-release
     runs-on: ubuntu-24.04
     outputs:
@@ -48,6 +50,8 @@ jobs:
           path: lvce-remote-ssh-server-*-linux-arm64.tar.gz
           if-no-files-found: error
   build-release:
+    permissions:
+      contents: write
     name: build-release
     needs: [create-release, build-arm64-server]
     runs-on: ubuntu-24.04
