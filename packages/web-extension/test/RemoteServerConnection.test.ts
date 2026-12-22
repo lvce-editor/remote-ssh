@@ -230,7 +230,7 @@ test('binds extension process parameters when issuing the ticket', async () => {
   })
   const url = await RemoteServerConnection.getWebSocketUrl('extension-node-process', { extensionId: 'builtin.git', rpcId: 'git-client' })
   expect(new URL(url).searchParams.get('rpcId')).toBe('git-client')
-  expect(fetchSpy.mock.calls[0]?.[0]).toEqual(
+  expect(fetchSpy.mock.calls[0]?.[0]).toStrictEqual(
     new URL('https://remote.example.com/auth/websocket-ticket?process=extension-node-process&extensionId=builtin.git&rpcId=git-client'),
   )
 })
@@ -281,7 +281,7 @@ test('rejects an uncertain write on disconnect and opens a fresh socket without 
   sockets[1].onmessage?.({
     data: JSON.stringify({ id: request.id, result: { size: 4 } }),
   })
-  await expect(read).resolves.toEqual({ size: 4 })
+  await expect(read).resolves.toStrictEqual({ size: 4 })
 })
 
 test('switching workspace closes sockets and rejects outstanding requests from the old generation', async () => {

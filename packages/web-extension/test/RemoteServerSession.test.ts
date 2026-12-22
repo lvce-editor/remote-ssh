@@ -38,7 +38,7 @@ test('a valid pairing can restore after the extension runtime is recreated', asy
   await Session.save(paired)
   await Connection.dispose()
   const restored = await Session.load()
-  expect(restored).toEqual(paired)
+  expect(restored).toStrictEqual(paired)
   Connection.set(restored!)
   expect(() => Connection.assertWorkspace(paired.workspaceUri)).not.toThrow()
 })
@@ -63,7 +63,7 @@ test('an account session without a fixed expiry restores after the extension run
     workspaceUri: 'remote-server://remote.example/home/test/project',
   }
   await Session.save(paired)
-  expect(await Session.load()).toEqual(paired)
+  expect(await Session.load()).toStrictEqual(paired)
 })
 
 test('switching away closes workspace connections without revoking the session needed by Open Recent', async () => {
@@ -73,7 +73,7 @@ test('switching away closes workspace connections without revoking the session n
   Connection.set(paired)
   await Session.save(paired)
   await Connection.releaseWorkspace(paired.workspaceUri)
-  expect(Connection.getOptions()).toEqual(paired)
+  expect(Connection.getOptions()).toStrictEqual(paired)
   expect(() => Connection.assertWorkspace(paired.workspaceUri)).not.toThrow()
 })
 
@@ -149,7 +149,7 @@ test('saved account sessions require the same signed-in account; manual sessions
   })
   const saved = { ...options(), account: true, accountId }
   await Session.save(saved)
-  expect(await Session.load()).toEqual(saved)
+  expect(await Session.load()).toStrictEqual(saved)
   accountId = 'other'
   expect(await Session.load()).toBeUndefined()
   expect(values.size).toBe(0)

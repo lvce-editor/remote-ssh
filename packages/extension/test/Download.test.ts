@@ -44,8 +44,8 @@ test('offers a download entry only for remote SSH resources', () => {
       isDirectory: false,
       uri: 'remote-ssh://example.com/home/user/file.txt',
     }),
-  ).toEqual([{ command: commandId, id: 'download', label: 'Download' }])
-  expect(provideMenuEntries({ isDirectory: true, uri: 'file:///home/user' })).toEqual([])
+  ).toStrictEqual([{ command: commandId, id: 'download', label: 'Download' }])
+  expect(provideMenuEntries({ isDirectory: true, uri: 'file:///home/user' })).toStrictEqual([])
 })
 
 test('uses the decoded resource name and falls back to the host for the root', () => {
@@ -67,7 +67,7 @@ test('shows a spinning status bar item while downloading and removes it afterwar
   await Promise.resolve()
 
   const [item] = statusBar.getVisibleItems()
-  expect(item).toEqual({
+  expect(item).toStrictEqual({
     ariaLabel: 'Downloading: videos',
     icon: 'MaskIconSync',
     name: expect.stringMatching(/^remote-ssh\.download\.\d+$/),
@@ -79,8 +79,8 @@ test('shows a spinning status bar item while downloading and removes it afterwar
   pending.resolve('/home/user/Downloads/videos')
   await downloadPromise
 
-  expect(statusBar.getVisibleItems()).toEqual([])
-  expect(statusBar.events.map((event) => event.split(' ', 1)[0])).toEqual(['register', 'refresh', 'dispose'])
+  expect(statusBar.getVisibleItems()).toStrictEqual([])
+  expect(statusBar.events.map((event) => event.split(' ', 1)[0])).toStrictEqual(['register', 'refresh', 'dispose'])
   expect(log).toHaveBeenCalledWith('Downloaded remote-ssh://example.com/home/user/videos to /home/user/Downloads/videos')
 })
 
@@ -97,15 +97,15 @@ test('keeps concurrent downloads in separate status bar items', async () => {
   const second = download('remote-ssh://example.com/b', dependencies)
   await Promise.resolve()
 
-  expect(statusBar.getVisibleItems().map((item) => item?.text)).toEqual(['Downloading: a.txt', 'Downloading: b'])
+  expect(statusBar.getVisibleItems().map((item) => item?.text)).toStrictEqual(['Downloading: a.txt', 'Downloading: b'])
 
   pending.get('remote-ssh://example.com/a.txt')?.()
   await first
-  expect(statusBar.getVisibleItems().map((item) => item?.text)).toEqual(['Downloading: b'])
+  expect(statusBar.getVisibleItems().map((item) => item?.text)).toStrictEqual(['Downloading: b'])
 
   pending.get('remote-ssh://example.com/b')?.()
   await second
-  expect(statusBar.getVisibleItems()).toEqual([])
+  expect(statusBar.getVisibleItems()).toStrictEqual([])
 })
 
 test('removes the status bar item and reports a failed download', async () => {
@@ -124,7 +124,7 @@ test('removes the status bar item and reports a failed download', async () => {
     }),
   )
 
-  expect(statusBar.getVisibleItems()).toEqual([])
+  expect(statusBar.getVisibleItems()).toStrictEqual([])
   expect(notify).toHaveBeenCalledWith('error', 'Failed to download file.txt: permission denied')
   expect(log).toHaveBeenCalledWith('ERROR: Failed to download remote-ssh://example.com/home/user/file.txt: permission denied')
 })

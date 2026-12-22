@@ -38,7 +38,7 @@ test('sorts directory entries and normalizes symbolic links', async () => {
     { name: 'a-file', type: 1 },
   ])
 
-  await expect(fileSystem.readDirWithFileTypes('remote-server://remote.example.com/home/test')).resolves.toEqual([
+  await expect(fileSystem.readDirWithFileTypes('remote-server://remote.example.com/home/test')).resolves.toStrictEqual([
     { name: 'a-file', type: 1 },
     { name: 'z-link', type: 7 },
   ])

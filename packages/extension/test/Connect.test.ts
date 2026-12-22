@@ -37,7 +37,7 @@ const backend = {
 test('keeps remote URIs and transport credentials inside the extension', async () => {
   const execute = jest.fn<(id: string, ...args: readonly unknown[]) => Promise<unknown>>(async () => {})
   await setRemoteWorkspaceUri('remote-ssh://user@example.com/work', backend, execute)
-  expect(execute.mock.calls).toEqual([['Workspace.setUri', 'remote-ssh://user@example.com/work']])
+  expect(execute.mock.calls).toStrictEqual([['Workspace.setUri', 'remote-ssh://user@example.com/work']])
 })
 
 test('cancellation leaves the workspace unchanged', async () => {
@@ -363,7 +363,7 @@ test('logs elapsed time only after the workspace is open', async () => {
   try {
     await jest.advanceTimersByTimeAsync(0)
     expect(setUri).toHaveBeenCalled()
-    expect(log.mock.calls.map(([line]) => line)).toEqual([
+    expect(log.mock.calls.map(([line]) => line)).toStrictEqual([
       'Restoring SSH connection to remote-ssh://host/',
       'Opening SSH workspace remote-ssh://host/',
     ])

@@ -54,7 +54,9 @@ test('exchanges only the URL fragment pairing token', async () => {
     ok: true,
   } as Response)
 
-  await expect(RemoteServerConnect.pair('https://remote.example.com/public/path?ignored=true#token=pair-secret')).resolves.toEqual(pairingResult)
+  await expect(RemoteServerConnect.pair('https://remote.example.com/public/path?ignored=true#token=pair-secret')).resolves.toStrictEqual(
+    pairingResult,
+  )
   expect(fetchSpy).toHaveBeenCalledWith(new URL('https://remote.example.com/auth/pair'), {
     headers: { authorization: 'Bearer pair-secret', 'x-lvce-protocol': '1' },
     method: 'POST',
@@ -74,7 +76,7 @@ test('allows an authenticated loopback server during local development', async (
     ok: true,
   } as Response)
 
-  await expect(RemoteServerConnect.pair('http://127.0.0.1:3774/#token=pair-secret')).resolves.toEqual(localPairingResult)
+  await expect(RemoteServerConnect.pair('http://127.0.0.1:3774/#token=pair-secret')).resolves.toStrictEqual(localPairingResult)
   fetchSpy.mockRestore()
 })
 
@@ -204,7 +206,7 @@ test('prepares a recently opened folder using the existing session without pairi
   })
   await expect(
     RemoteServerConnect.prepareWorkspace('remote-server://remote.example.com/home/test/other%20folder', true, undefined, async () => remoteCliUrl),
-  ).resolves.toEqual({
+  ).resolves.toStrictEqual({
     command: 'remote-server.getWebSocketUrl',
     disposeCommand: 'remote-server.releaseWorkspace',
     remoteCliUrl,

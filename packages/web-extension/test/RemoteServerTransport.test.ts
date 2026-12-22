@@ -7,12 +7,12 @@ test('maps terminal directories to remote paths without changing input messages'
     method: 'Terminal.create',
     params: [7, 'remote-server://host/home/a%20b', 80, 24],
   }
-  expect(getTerminalMessage(message, 'remote-server://host/home')).toEqual({
+  expect(getTerminalMessage(message, 'remote-server://host/home')).toStrictEqual({
     ...message,
     params: [7, '/home/a b', 80, 24],
   })
   expect(message.params[1]).toBe('remote-server://host/home/a%20b')
-  expect(getTerminalMessage({ method: 'Terminal.write', params: [7, 'echo hello'] }, 'remote-server://host/home')).toEqual({
+  expect(getTerminalMessage({ method: 'Terminal.write', params: [7, 'echo hello'] }, 'remote-server://host/home')).toStrictEqual({
     method: 'Terminal.write',
     params: [7, 'echo hello'],
   })

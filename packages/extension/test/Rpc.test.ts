@@ -14,7 +14,7 @@ test('disposes SSH processes before closing the node RPC', async () => {
 
   await disposeRpc(rpc)
 
-  expect(calls).toEqual(['RemoteSsh.dispose', 'dispose'])
+  expect(calls).toStrictEqual(['RemoteSsh.dispose', 'dispose'])
 })
 
 test('closes the node RPC when SSH cleanup fails', async () => {
