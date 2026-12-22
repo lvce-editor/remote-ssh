@@ -34,7 +34,7 @@ test('account authorization uses the signed-in identity without sending its acce
       publicUrl: 'https://remote.test',
     }),
   )
-  await expect(Cloudflare.authorizeBrowser('remote.test')).resolves.toEqual({
+  await expect(Cloudflare.authorizeBrowser('remote.test')).resolves.toStrictEqual({
     accountId: 'owner',
     authorization: 'one-use-grant',
     publicUrl: 'https://remote.test',
@@ -97,7 +97,7 @@ test('account changes block authorization but still allow identifying a saved se
   expect(fetchRequest).not.toHaveBeenCalled()
   Cloudflare.resume()
   fetchRequest.mockResolvedValue(Response.json({ machines: [] }))
-  await expect(Cloudflare.getMachines()).resolves.toEqual({ machines: [] })
+  await expect(Cloudflare.getMachines()).resolves.toStrictEqual({ machines: [] })
 })
 
 test('an authorization cannot outlive an account change even when the same account is selected again', async () => {
@@ -132,7 +132,7 @@ test('overlapping account operations keep authorization suspended until both fin
     Cloudflare.resume()
   }
   fetchRequest.mockResolvedValue(Response.json({ machines: [] }))
-  await expect(Cloudflare.getMachines()).resolves.toEqual({ machines: [] })
+  await expect(Cloudflare.getMachines()).resolves.toStrictEqual({ machines: [] })
 })
 
 test('never sends an account token when its authentication backend changes while obtaining the token', async () => {

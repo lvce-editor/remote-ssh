@@ -45,7 +45,7 @@ test('queues port messages until open and relays the remote handshake and respon
     expect(socket.send).toHaveBeenCalledWith('{"id":1,"method":"Git.status"}')
     const response = once(port2, 'message')
     socket.onmessage?.({ data: '{"id":1,"result":["changed.txt"]}' })
-    await expect(response).resolves.toEqual([{ id: 1, result: ['changed.txt'] }])
+    await expect(response).resolves.toStrictEqual([{ id: 1, result: ['changed.txt'] }])
   } finally {
     barrier.port1.close()
     barrier.port2.close()
@@ -125,12 +125,12 @@ test('terminal requests use a decoded directory on the connected host', () => {
     method: 'Terminal.create',
     params: [12, 'remote-ssh://user@host/work/my%20folder', 'bash', []],
   }
-  expect(getTerminalMessage(message, 'remote-ssh://user@host/work')).toEqual({
+  expect(getTerminalMessage(message, 'remote-ssh://user@host/work')).toStrictEqual({
     ...message,
     params: [12, '/work/my folder', 'bash', []],
   })
   expect(() => getTerminalMessage(message, 'remote-ssh://other/work')).toThrow('different workspace host')
-  expect(getTerminalMessage({ method: 'Terminal.write', params: [12, 'remote-ssh://literal'] }, 'remote-ssh://user@host/work')).toEqual({
+  expect(getTerminalMessage({ method: 'Terminal.write', params: [12, 'remote-ssh://literal'] }, 'remote-ssh://user@host/work')).toStrictEqual({
     method: 'Terminal.write',
     params: [12, 'remote-ssh://literal'],
   })

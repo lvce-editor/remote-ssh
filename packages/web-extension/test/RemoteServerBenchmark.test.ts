@@ -2,7 +2,7 @@ import { expect, jest, test } from '@jest/globals'
 import { measure, summarize } from '../src/parts/RemoteServerBenchmark/RemoteServerBenchmark.ts'
 
 test('reports latency percentiles and successive jitter without credentials', () => {
-  expect(summarize([10, 30, 20])).toEqual({
+  expect(summarize([10, 30, 20])).toStrictEqual({
     count: 3,
     max: 30,
     mean: 20,
@@ -11,7 +11,7 @@ test('reports latency percentiles and successive jitter without credentials', ()
     min: 10,
     p95: 30,
   })
-  expect(summarize([])).toEqual({
+  expect(summarize([])).toStrictEqual({
     count: 0,
     max: null,
     mean: null,
@@ -42,7 +42,7 @@ test('separates first response from warm samples and closes its connection', asy
   })
   expect(invoke).toHaveBeenCalledWith('FileSystem.stat', 'file:///home/test')
   expect(result.firstResponseMs).toBe(15)
-  expect(result.samplesMs).toEqual([10])
+  expect(result.samplesMs).toStrictEqual([10])
   expect(result.interrupted).toBe(true)
   expect(close).toHaveBeenCalledTimes(1)
   expect(signal!.aborted).toBe(true)
@@ -66,7 +66,7 @@ test('cancels a stalled request at the deadline and does not report a fabricated
   )
   expect(result.deadlineExceeded).toBe(true)
   expect(result.firstResponseMs).toBeNull()
-  expect(result.samplesMs).toEqual([])
+  expect(result.samplesMs).toStrictEqual([])
   expect(close).toHaveBeenCalledTimes(1)
 })
 

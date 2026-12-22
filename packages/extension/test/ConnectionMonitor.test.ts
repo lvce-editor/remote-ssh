@@ -100,8 +100,8 @@ test('shows reconnect progress and refreshes the backend after reconnecting', as
   ])
   void watch(workspaceUri, dependencies)
   await dependencies.done
-  expect(dependencies.versions).toEqual([0, 1, 2, 3, 4])
-  expect(dependencies.events).toEqual([
+  expect(dependencies.versions).toStrictEqual([0, 1, 2, 3, 4])
+  expect(dependencies.events).toStrictEqual([
     `log Lost connection to SSH workspace ${workspaceUri}: Connection reset`,
     'start Disconnected. Attempting to reconnect…',
     'update 7 Disconnected. Attempting to reconnect… (attempt 1 of 3)',
@@ -133,7 +133,7 @@ test('reports an error when reconnecting fails', async () => {
   ])
   void watch(workspaceUri, dependencies)
   await dependencies.done
-  expect(dependencies.events).toEqual([
+  expect(dependencies.events).toStrictEqual([
     `log Lost connection to SSH workspace ${workspaceUri}`,
     'start Disconnected. Attempting to reconnect… (attempt 1 of 2)',
     `log Reconnecting to SSH workspace ${workspaceUri} (attempt 1 of 2)`,
@@ -147,7 +147,7 @@ test('does not report the initial connection as a reconnection', async () => {
   const dependencies = createDependencies([{ status: 'connected', version: 3 }])
   void watch(workspaceUri, dependencies)
   await dependencies.done
-  expect(dependencies.events).toEqual([])
+  expect(dependencies.events).toStrictEqual([])
 })
 
 test('retries after invalid states and stops when the workspace is disposed', async () => {
@@ -159,7 +159,7 @@ test('retries after invalid states and stops when the workspace is disposed', as
   ])
   await watch(workspaceUri, dependencies)
   expect(isWatching(workspaceUri)).toBe(false)
-  expect(dependencies.events).toEqual([
+  expect(dependencies.events).toStrictEqual([
     'retry',
     'retry',
     `log Lost connection to SSH workspace ${workspaceUri}`,
@@ -180,12 +180,12 @@ test('ignores states that arrive after the workspace stopped watching', async ()
   stopWorkspace(workspaceUri)
   resolve({ attempt: 1, maxAttempts: 2, status: 'reconnecting', version: 1 })
   await watching
-  expect(dependencies.events).toEqual([])
+  expect(dependencies.events).toStrictEqual([])
 })
 
 test('validates connection states', () => {
   expect(() => parseState(undefined)).toThrow('Remote SSH returned an invalid connection state')
-  expect(parseState({ status: 'connected', version: 2 })).toEqual({
+  expect(parseState({ status: 'connected', version: 2 })).toStrictEqual({
     attempt: 0,
     error: '',
     maxAttempts: 0,

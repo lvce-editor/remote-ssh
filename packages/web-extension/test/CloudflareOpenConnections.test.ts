@@ -9,7 +9,7 @@ afterEach(() => {
 test('desktop and web share the configured backend connections page', async () => {
   execute.mockResolvedValueOnce('https://custom-backend.test/base').mockResolvedValue(undefined)
   await openConnections(execute)
-  expect(execute.mock.calls).toEqual([['Authentication.getBackendUrl'], ['Open.openUrl', 'https://custom-backend.test/cloudflare', false]])
+  expect(execute.mock.calls).toStrictEqual([['Authentication.getBackendUrl'], ['Open.openUrl', 'https://custom-backend.test/cloudflare', false]])
 })
 
 test.each([
