@@ -222,10 +222,12 @@ const runForwardControl = async (
   localPort: number,
   remotePort: number,
 ): Promise<void> => {
+  // Let the remote host resolve localhost: dev servers such as Vite can listen
+  // on only one of 127.0.0.1 and ::1, and sshd tries every resolved address.
   const child = SshProcessRegistry.register(
     spawn(
       sshExecutable,
-      ['-S', controlPath, '-O', operation, '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${localPort}:127.0.0.1:${remotePort}`, '--', target],
+      ['-S', controlPath, '-O', operation, '-o', 'ExitOnForwardFailure=yes', '-L', `127.0.0.1:${localPort}:localhost:${remotePort}`, '--', target],
       { stdio: ['ignore', 'pipe', 'pipe'] },
     ),
   )

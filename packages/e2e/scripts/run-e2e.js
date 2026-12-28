@@ -493,11 +493,27 @@ const verifyHttpPortForwarding = async (sshServer, remoteArtifacts, homeRoot) =>
   const secondHttpServer = createHttpServer((_request, response) => {
     response.end('second-remote-port')
   })
-  const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  await Promise.all([listen(firstHttpServer), listen(secondHttpServer)])
+  // Vite listens only on ::1 when localhost resolves to it first.
+  const ipv6HttpServer = createHttpServer((_request, response) => {
+    response.end('ipv6-remote-port')
+  })
+  const listen = (server, host = '127.0.0.1') =>
+    new Promise((resolve, reject) => {
+      server.once('error', reject)
+      server.listen(0, host, resolve)
+    })
+  await Promise.all([listen(firstHttpServer), listen(secondHttpServer), listen(ipv6HttpServer, '::1')])
   const firstAddress = firstHttpServer.address()
   const secondAddress = secondHttpServer.address()
-  if (!firstAddress || typeof firstAddress === 'string' || !secondAddress || typeof secondAddress === 'string') {
+  const ipv6Address = ipv6HttpServer.address()
+  if (
+    !firstAddress ||
+    typeof firstAddress === 'string' ||
+    !secondAddress ||
+    typeof secondAddress === 'string' ||
+    !ipv6Address ||
+    typeof ipv6Address === 'string'
+  ) {
     throw new Error('Could not start the Remote SSH forwarding HTTP fixtures')
   }
   const uri = toRemoteSshUri(sshServer.fixture.target)
@@ -518,6 +534,10 @@ const verifyHttpPortForwarding = async (sshServer, remoteArtifacts, homeRoot) =>
   try {
     forwardedPort = await forwardPort(location, firstAddress.port)
     secondForwardedPort = await forwardPort(location, secondAddress.port)
+    const ipv6ForwardedPort = await forwardPort(location, ipv6Address.port)
+    expect(await getResponseText(ipv6ForwardedPort.localPort)).toBe('ipv6-remote-port')
+    await stopForwardPort(location, ipv6Address.port)
+    await expect(getResponseText(ipv6ForwardedPort.localPort)).rejects.toThrow()
     const sharedForward = await forwardPort(otherWorkspace, firstAddress.port)
     expect(sharedForward).toEqual(forwardedPort)
     expect(await getForwardedPorts(location)).toContainEqual(forwardedPort)
@@ -547,7 +567,7 @@ const verifyHttpPortForwarding = async (sshServer, remoteArtifacts, homeRoot) =>
         process.env[key] = value
       }
     }
-    await Promise.all([closeServer(firstHttpServer), closeServer(secondHttpServer)])
+    await Promise.all([closeServer(firstHttpServer), closeServer(secondHttpServer), closeServer(ipv6HttpServer)])
   }
 }
 
