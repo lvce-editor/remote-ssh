@@ -30,7 +30,12 @@ const directory = await mkdtemp(path.join(tmpdir(), 'lvce-release-verify-'))
 try {
   const archive = path.join(directory, 'extension.tar')
   await writeFile(archive, brotliDecompressSync(await readFile('extension.tar.br')))
+  const extensionManifest = JSON.parse(await readFile('packages/extension/extension.json', 'utf8')) as { icon?: string }
+  if (!extensionManifest.icon) throw new Error('builtin.remote-ssh must declare an icon')
+  const icon = path.posix.normalize(extensionManifest.icon)
   const entries = ['dist/remoteSshClient.js', 'dist/remoteSshProcess.js']
+  // Extraction fails when the manifest's icon is absent from the packaged extension.
+  await promisify(execFile)('tar', ['-xf', archive, '-C', directory, icon])
   await promisify(execFile)('tar', ['-xf', archive, '-C', directory, ...entries])
   for (const entry of entries) {
     const content = await readFile(path.join(directory, entry), 'utf8')

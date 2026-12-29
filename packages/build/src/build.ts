@@ -20,6 +20,10 @@ fs.copyFileSync(path.join(root, 'README.md'), path.join(outdir, 'README.md'))
 fs.copyFileSync(path.join(root, 'README.md'), path.join(webOutdir, 'README.md'))
 fs.copyFileSync(path.join(extension, 'extension.json'), path.join(outdir, 'extension.json'))
 fs.copyFileSync(path.join(webExtension, 'extension.json'), path.join(webOutdir, 'extension.json'))
+const extensionManifest = JSON.parse(fs.readFileSync(path.join(extension, 'extension.json'), 'utf8')) as { readonly icon?: string }
+if (extensionManifest.icon) {
+  fs.copyFileSync(path.join(extension, extensionManifest.icon), path.join(outdir, extensionManifest.icon))
+}
 
 const server = await buildServer()
 

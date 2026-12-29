@@ -4,6 +4,7 @@
   "description": "Open folders on SSH hosts",
   "repository": "https://github.com/lvce-editor/remote-ssh",
   "browser": "dist/remoteSshMain.js",
+  "icon": "./icon.png",
   "contentSecurityPolicy": ["default-src 'none'", "script-src 'self'", "connect-src 'self' ws://127.0.0.1:* ws://localhost:*"],
   "isolated": true,
   "preserveRuntimeOnWorkspaceChange": true,
