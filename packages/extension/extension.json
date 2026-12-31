@@ -35,10 +35,12 @@
   "commands": [
     {
       "id": "remote-ssh.prepareWorkspace",
+      "label": "SSH: Prepare Workspace",
       "internal": true
     },
     {
       "id": "remote-ssh.disposeWorkspace",
+      "label": "SSH: Dispose Workspace",
       "internal": true
     },
     {
@@ -47,22 +49,27 @@
     },
     {
       "id": "remote-ssh.connectToProcess",
+      "label": "SSH: Connect to Process",
       "internal": true
     },
     {
       "id": "remote-ssh.request",
+      "label": "SSH: Send Request",
       "internal": true
     },
     {
       "id": "remote-ssh.forwardPort",
+      "label": "SSH: Forward Port",
       "internal": true
     },
     {
       "id": "remote-ssh.stopForwardPort",
+      "label": "SSH: Stop Forwarding Port",
       "internal": true
     },
     {
       "id": "remote-ssh.download",
+      "label": "SSH: Download",
       "internal": true
     },
     {
